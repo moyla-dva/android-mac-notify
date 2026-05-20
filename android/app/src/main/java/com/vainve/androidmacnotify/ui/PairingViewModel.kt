@@ -22,6 +22,7 @@ import com.vainve.androidmacnotify.ui.pairing.SystemReliabilityCoordinator
 import com.vainve.androidmacnotify.ui.transfer.FileTransferUiState
 import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileCoordinator
 import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileReceiver
+import com.vainve.androidmacnotify.ui.transfer.RelayMacOutboundFileClient
 import com.vainve.androidmacnotify.ui.transfer.SharedFileDeliveryCoordinator
 import com.vainve.androidmacnotify.ui.transfer.SharedFileTransferManager
 import com.vainve.androidmacnotify.ui.transfer.updateFileTransfer
@@ -89,8 +90,8 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         onMacReachabilityChanged = ::recordMacReachability,
     )
     private val macOutboundFileCoordinator = MacOutboundFileCoordinator(
-        relayApi = relayApi,
-        receiver = MacOutboundFileReceiver(application),
+        client = RelayMacOutboundFileClient(relayApi),
+        saveDownloadedFile = MacOutboundFileReceiver(application)::save,
         scope = viewModelScope,
         readState = { _uiState.value },
         updateState = ::updateUiState,
@@ -143,6 +144,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+        macOutboundFileCoordinator.startAutoReceive()
     }
 
     private fun updateUiState(transform: (PairingUiState) -> PairingUiState) {
@@ -319,6 +321,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     override fun onCleared() {
+        macOutboundFileCoordinator.stopAutoReceive()
         pairingRegistrationCoordinator.cancel()
         deviceDiscoveryCoordinator.stop()
         super.onCleared()
