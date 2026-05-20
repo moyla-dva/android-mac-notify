@@ -41,9 +41,11 @@ extension LocalSingleEventRouteResult {
 extension LocalSessionRouteResult: LocalSingleEventRouteResult {}
 extension LocalNotificationRouteResult: LocalSingleEventRouteResult {}
 extension LocalShareRouteResult: LocalSingleEventRouteResult {}
+extension LocalOutboxRouteResult: LocalSingleEventRouteResult {}
 extension LocalSessionRouteResult: LocalHTTPRouteResult {}
 extension LocalNotificationRouteResult: LocalHTTPRouteResult {}
 extension LocalShareRouteResult: LocalHTTPRouteResult {}
+extension LocalOutboxRouteResult: LocalHTTPRouteResult {}
 
 extension LocalPairingRouteResult: LocalHTTPRouteResult {
     var finalization: LocalRouteFinalization {

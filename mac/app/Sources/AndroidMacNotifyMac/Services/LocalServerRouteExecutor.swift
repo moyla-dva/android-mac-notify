@@ -8,6 +8,7 @@ struct LocalServerRouteExecutor: Sendable {
     private let sessionRoutes: LocalSessionRouteExecutor
     private let discoveryRoutes: LocalDiscoveryRouteExecutor
     private let shareRoutes: LocalShareRouteExecutor
+    private let outboxRoutes: LocalOutboxHandler
 
     init(handlers: LocalServerRouteHandlers) {
         routeDispatcher = handlers.routeDispatcher
@@ -16,6 +17,7 @@ struct LocalServerRouteExecutor: Sendable {
         sessionRoutes = LocalSessionRouteExecutor(handler: handlers.session)
         discoveryRoutes = LocalDiscoveryRouteExecutor(handler: handlers.discovery)
         shareRoutes = LocalShareRouteExecutor(handler: handlers.share)
+        outboxRoutes = handlers.outbox
     }
 
     func route(
@@ -97,6 +99,35 @@ struct LocalServerRouteExecutor: Sendable {
                     message: "File uploads require X-AMN-Upload-Mode: stream."
                 )
             )
+        case .outboxList:
+            return try LocalServerRouteExecution(
+                result: outboxRoutes.handleList(
+                    headers: request.headers,
+                    registry: &routingState.sessionStore.deviceRegistry,
+                    outbox: routingState.outboundFileStore,
+                    now: runtime.nowMillis()
+                )
+            )
+        case let .outboxDownload(fileId):
+            return try LocalServerRouteExecution(
+                result: outboxRoutes.handleDownload(
+                    fileId: fileId,
+                    headers: request.headers,
+                    registry: &routingState.sessionStore.deviceRegistry,
+                    outbox: routingState.outboundFileStore
+                )
+            )
+        case let .outboxAck(fileId):
+            return try LocalServerRouteExecution(
+                result: outboxRoutes.handleAck(
+                    fileId: fileId,
+                    headers: request.headers,
+                    payload: runtime.decodeBody(OutboundFileAckRequest.self, from: request.body),
+                    registry: &routingState.sessionStore.deviceRegistry,
+                    outbox: &routingState.outboundFileStore,
+                    now: runtime.nowMillis()
+                )
+            )
         case .notFound:
             return LocalServerRouteExecution(response: .notFound())
         }
@@ -111,6 +142,19 @@ struct LocalServerRouteExecutor: Sendable {
             head: head,
             routingState: &routingState,
             runtime: runtime
+        )
+    }
+
+    func prepareOutboundFileDownload(
+        fileId: String,
+        request: HTTPRequest,
+        routingState: inout LocalServerRoutingState
+    ) throws -> HTTPFileResponse {
+        try outboxRoutes.handleDownloadStream(
+            fileId: fileId,
+            headers: request.headers,
+            registry: &routingState.sessionStore.deviceRegistry,
+            outbox: routingState.outboundFileStore
         )
     }
 

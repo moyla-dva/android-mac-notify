@@ -12,6 +12,9 @@ enum LocalHTTPRoute: Equatable, Sendable {
     case discovery
     case shareText
     case shareFile
+    case outboxList
+    case outboxDownload(fileId: String)
+    case outboxAck(fileId: String)
     case notFound
 }
 
@@ -48,13 +51,33 @@ struct LocalHTTPRouteDispatcher: Sendable {
             return .shareText
         case ("POST", "/api/v1/share/file"):
             return .shareFile
+        case ("GET", "/api/v1/outbox/files"):
+            return .outboxList
         default:
-            return .notFound
+            return routeOutboxItem(method: method.uppercased(), path: path)
         }
     }
 
     func isStreamedShareFileRequest(_ head: HTTPRequestHead) -> Bool {
         route(for: head) == .shareFile &&
             head.headers["x-amn-upload-mode"]?.lowercased() == "stream"
+    }
+
+    private func routeOutboxItem(method: String, path: String) -> LocalHTTPRoute {
+        let prefix = "/api/v1/outbox/files/"
+        guard path.hasPrefix(prefix) else {
+            return .notFound
+        }
+
+        let tail = String(path.dropFirst(prefix.count))
+        if method == "GET", tail.hasSuffix("/content") {
+            let fileId = String(tail.dropLast("/content".count))
+            return fileId.isEmpty ? .notFound : .outboxDownload(fileId: fileId)
+        }
+        if method == "POST", tail.hasSuffix("/ack") {
+            let fileId = String(tail.dropLast("/ack".count))
+            return fileId.isEmpty ? .notFound : .outboxAck(fileId: fileId)
+        }
+        return .notFound
     }
 }

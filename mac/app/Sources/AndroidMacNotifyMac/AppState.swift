@@ -19,6 +19,7 @@ final class AppState: ObservableObject {
     @Published private(set) var pendingPairingRequests: [PairingApprovalRequest] = []
     @Published private(set) var statusCard: StatusCardState?
     @Published private(set) var sharedFileReceiveStatus: SharedFileReceiveStatus?
+    @Published private(set) var pendingOutboundFiles: [OutboundFileRecord] = []
     @Published var actionFeedbackMessage: String?
     @Published var lastActionResult: ActionResult?
     @Published var actionResultsById: [String: ActionResult] = [:]
@@ -45,6 +46,7 @@ final class AppState: ObservableObject {
     private let pairingApprovalPresenter = AppPairingApprovalPresenter()
     private let statusCardPanelPresenter = AppStatusCardPanelPresenter()
     private let sharedFileCommandController: AppSharedFileCommandController
+    private let outboundFileCommandController: AppOutboundFileCommandController
     var registeredDevices: [LocalRegisteredDevice] = []
     var transientActionSummaries: [String: LocalNotificationSummary] = [:]
     var recentStatusCards: [StatusCardState] = []
@@ -53,6 +55,7 @@ final class AppState: ObservableObject {
         localServerLifecycleController = AppLocalServerLifecycleController(localServer: localServer)
         let sharedFileCommandController = AppSharedFileCommandController()
         self.sharedFileCommandController = sharedFileCommandController
+        outboundFileCommandController = AppOutboundFileCommandController()
         sharedFileSaveDirectoryPath = sharedFileCommandController.savedDirectoryPath(
             forKey: Self.sharedFileSaveDirectoryDefaultsKey
         )
@@ -99,6 +102,26 @@ final class AppState: ObservableObject {
     func revealSharedFileSaveDirectory() {
         apply(commandResult: sharedFileCommandController.revealSaveDirectory(effectiveSharedFileSaveDirectoryURL))
         writeDiagnosticState()
+    }
+
+    func chooseOutboundFilesForAndroid() {
+        guard let fileURLs = outboundFileCommandController.chooseFiles() else {
+            return
+        }
+
+        Task {
+            guard let update = await outboundFileCommandController.enqueue(fileURLs, using: localServer) else {
+                return
+            }
+            apply(outboundFileQueueUpdate: update)
+        }
+    }
+
+    func handleOutboundFileDelivered(_ file: OutboundFileRecord) {
+        Task {
+            let update = await outboundFileCommandController.delivered(file, using: localServer)
+            apply(outboundFileQueueUpdate: update)
+        }
     }
 
     func startLocalServer() {
@@ -175,6 +198,12 @@ final class AppState: ObservableObject {
         writeDiagnosticState()
     }
 
+    private func apply(outboundFileQueueUpdate update: AppOutboundFileQueueUpdate) {
+        pendingOutboundFiles = update.pendingOutboundFiles
+        actionFeedbackMessage = update.feedbackMessage
+        writeDiagnosticState()
+    }
+
     func resetPairing() {
         Task {
             let snapshot = await localServer.resetPairing()
@@ -187,6 +216,7 @@ final class AppState: ObservableObject {
             pendingPairingRequests = []
             dismissStatusCard()
             sharedFileReceiveStatus = nil
+            pendingOutboundFiles = []
             pairingApprovalPresenter.reset()
             transientActionSummaries = [:]
             actionFeedbackMessage = nil

@@ -18,6 +18,9 @@ struct LocalHTTPRouteDispatcherTests {
         #expect(dispatcher.route(method: "GET", path: "/api/v1/discovery") == .discovery)
         #expect(dispatcher.route(method: "POST", path: "/api/v1/share/text") == .shareText)
         #expect(dispatcher.route(method: "POST", path: "/api/v1/share/file") == .shareFile)
+        #expect(dispatcher.route(method: "GET", path: "/api/v1/outbox/files") == .outboxList)
+        #expect(dispatcher.route(method: "GET", path: "/api/v1/outbox/files/out_123/content") == .outboxDownload(fileId: "out_123"))
+        #expect(dispatcher.route(method: "POST", path: "/api/v1/outbox/files/out_123/ack") == .outboxAck(fileId: "out_123"))
     }
 
     @Test
@@ -26,6 +29,8 @@ struct LocalHTTPRouteDispatcherTests {
 
         #expect(dispatcher.route(method: "GET", path: "/api/v1/share/file") == .notFound)
         #expect(dispatcher.route(method: "POST", path: "/api/v1/unknown") == .notFound)
+        #expect(dispatcher.route(method: "POST", path: "/api/v1/outbox/files") == .notFound)
+        #expect(dispatcher.route(method: "GET", path: "/api/v1/outbox/files/out_123/ack") == .notFound)
     }
 
     @Test

@@ -4,7 +4,7 @@ struct PairingApprovalSection: View {
     @ObservedObject var appState: AppState
 
     var body: some View {
-        DashboardSection(title: "配对请求", systemImage: "person.crop.circle.badge.questionmark") {
+        RelaySection(title: "配对请求", systemImage: "person.crop.circle.badge.questionmark") {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(appState.pendingPairingRequests, id: \.requestId) { request in
                     PairingApprovalRow(request: request, appState: appState)

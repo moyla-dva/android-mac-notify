@@ -155,6 +155,42 @@ struct LocalServerAPITests {
     }
 
     @Test
+    func testOutboundFileDownloadStreamsFileContent() async throws {
+        try await withRunningServer { harness in
+            let device = testDevice()
+            let registration = try await harness.register(device: device)
+            let body = Data("hello android from mac\n".utf8)
+            let fileURL = harness.rootURL.appendingPathComponent("outbound-note.txt", isDirectory: false)
+            try body.write(to: fileURL)
+
+            let records = await harness.server.enqueueOutboundFiles([fileURL])
+            let record = try #require(records.first)
+            try FileManager.default.removeItem(at: fileURL)
+
+            let list: OutboundFileListResponse = try await harness.getJSON(
+                "/api/v1/outbox/files",
+                token: registration.deviceToken
+            ).value
+            #expect(list.files.map(\.id) == [record.id])
+
+            let download = try await harness.getData(
+                "/api/v1/outbox/files/\(record.id)/content",
+                token: registration.deviceToken
+            )
+            #expect(download.statusCode == 200)
+            #expect(download.data == body)
+
+            let ack: OutboundFileAckResponse = try await harness.postJSON(
+                "/api/v1/outbox/files/\(record.id)/ack",
+                token: registration.deviceToken,
+                body: OutboundFileAckRequest(deviceId: device.deviceId, receivedAt: 1, savedPath: "Downloads/Android Mac Notify/outbound-note.txt")
+            ).value
+            #expect(ack.ok)
+            #expect(await harness.server.currentOutboundFiles().isEmpty)
+        }
+    }
+
+    @Test
     func testFileUploadWithoutStreamModeIsRejected() async throws {
         try await withRunningServer { harness in
             let device = testDevice()
@@ -174,6 +210,11 @@ struct LocalServerAPITests {
 private struct LocalServerHTTPResult<Value> {
     let statusCode: Int
     let value: Value
+}
+
+private struct LocalServerDataResult {
+    let statusCode: Int
+    let data: Data
 }
 
 private struct LocalServerHarness {
@@ -220,6 +261,26 @@ private struct LocalServerHarness {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         return try await send(request)
+    }
+
+    func getData(
+        _ path: String,
+        token: String? = nil
+    ) async throws -> LocalServerDataResult {
+        var request = URLRequest(url: url(path))
+        request.httpMethod = "GET"
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw TestHTTPError.missingHTTPResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            throw TestHTTPError.unexpectedStatus(httpResponse.statusCode, String(data: data, encoding: .utf8).orEmpty)
+        }
+        return LocalServerDataResult(statusCode: httpResponse.statusCode, data: data)
     }
 
     func postStreamedFile<Value: Decodable>(

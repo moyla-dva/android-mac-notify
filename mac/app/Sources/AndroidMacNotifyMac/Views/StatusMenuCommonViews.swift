@@ -16,10 +16,10 @@ struct MenuSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: systemImage)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(.caption2.monospaced().weight(.semibold))
+                .foregroundStyle(RelayMacTheme.mutedText)
 
             content
         }

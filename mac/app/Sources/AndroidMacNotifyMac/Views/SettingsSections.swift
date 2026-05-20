@@ -1,41 +1,10 @@
 import SwiftUI
 
-struct SettingsPairingRequestsSection: View {
-    @ObservedObject var appState: AppState
-
-    @ViewBuilder
-    var body: some View {
-        if !appState.pendingPairingRequests.isEmpty {
-            Section("配对请求") {
-                ForEach(appState.pendingPairingRequests, id: \.requestId) { request in
-                    PairingApprovalRow(request: request, appState: appState)
-                        .padding(.vertical, 4)
-                }
-            }
-        }
-    }
-}
-
-struct SettingsRelayOverviewSection: View {
-    @ObservedObject var appState: AppState
-
-    var body: some View {
-        Section("到达后处理") {
-            LabeledContent("连接", value: appState.connectionState.title)
-            LabeledContent("已接力事件", value: "\(appState.notificationsReceived)")
-            LabeledContent("通知入口", value: "由 Android 决定")
-            LabeledContent("Mac 处理", value: "复制验证码 / 打开链接")
-            LabeledContent("历史保留", value: "只保留可回看事件")
-            LabeledContent("验证码", value: "临时动作，不落长期历史")
-        }
-    }
-}
-
 struct SettingsPrivacyHistorySection: View {
     let onClearHistory: () -> Void
 
     var body: some View {
-        Section("隐私与历史") {
+        Section("历史与隐私") {
             LabeledContent("历史保留", value: "100 条 / 24 小时")
             LabeledContent("临时动作", value: "10 分钟")
             Button("清空通知历史", role: .destructive) {
@@ -49,7 +18,7 @@ struct SettingsFileDeliverySection: View {
     @ObservedObject var appState: AppState
 
     var body: some View {
-        Section("文件投递") {
+        Section("文件与存储") {
             LabeledContent("保存位置") {
                 Text(appState.sharedFileSaveDirectoryDisplayText)
                     .lineLimit(2)
@@ -64,8 +33,10 @@ struct SettingsFileDeliverySection: View {
                 Button("打开目录") {
                     appState.revealSharedFileSaveDirectory()
                 }
-                Button("恢复默认") {
-                    appState.resetSharedFileSaveDirectory()
+                if appState.sharedFileSaveDirectoryPath != nil {
+                    Button("恢复默认") {
+                        appState.resetSharedFileSaveDirectory()
+                    }
                 }
             }
         }
@@ -85,7 +56,7 @@ struct SettingsAdvancedSection: View {
     }()
 
     var body: some View {
-        Section("连接与诊断") {
+        Section("高级") {
             LabeledContent("接力服务", value: receiverSummary)
             LabeledContent("Mac", value: appState.macDisplayName)
             if let pairedDeviceName = appState.pairedDeviceName {
@@ -117,12 +88,6 @@ struct SettingsAdvancedSection: View {
                     }
                     return true
                 }())
-                Button("启动") {
-                    appState.startLocalServer()
-                }
-                Button("停止") {
-                    appState.stopLocalServer()
-                }
             }
 
             if let macDeviceId = appState.macDeviceId {

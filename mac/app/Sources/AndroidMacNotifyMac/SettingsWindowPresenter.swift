@@ -17,20 +17,20 @@ enum SettingsWindowPresenter {
 
         let hostingController = NSHostingController(
             rootView: SettingsView(appState: appState)
-                .frame(minWidth: 640, minHeight: 600)
+                .frame(minWidth: 640, minHeight: 420)
         )
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 680),
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 500),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        window.title = "设置"
+        window.title = "Android Mac Notify"
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
         window.identifier = NSUserInterfaceItemIdentifier("AndroidMacNotifySettingsWindow")
         window.collectionBehavior.insert(.moveToActiveSpace)
-        window.setFrameAutosaveName("AndroidMacNotifySettingsWindow")
+        window.setFrameAutosaveName("AndroidMacNotifySettingsWindowCompactV2")
         window.center()
         let lifecycleDelegate = SettingsWindowLifecycleDelegate()
         window.delegate = lifecycleDelegate
@@ -92,7 +92,7 @@ enum MainWindowPresenter {
             return
         }
 
-        let hostingController = NSHostingController(rootView: DashboardView(appState: appState))
+        let hostingController = NSHostingController(rootView: MainWindowView(appState: appState))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 680),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],

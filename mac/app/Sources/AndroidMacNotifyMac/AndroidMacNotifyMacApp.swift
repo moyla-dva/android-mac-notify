@@ -6,7 +6,7 @@ struct AndroidMacNotifyMacApp: App {
 
     var body: some Scene {
         WindowGroup("Android Mac Notify", id: "main") {
-            DashboardView(appState: appState)
+            MainWindowView(appState: appState)
                 .onAppear {
                     Task { @MainActor in
                         StatusBarController.shared.configure(appState: appState)
@@ -24,7 +24,7 @@ struct AndroidMacNotifyMacApp: App {
             }
 
             CommandMenu("Notify") {
-                Button("显示主窗口") {
+                Button("显示接力记录") {
                     MainWindowPresenter.show()
                 }
                 .keyboardShortcut("1", modifiers: .command)

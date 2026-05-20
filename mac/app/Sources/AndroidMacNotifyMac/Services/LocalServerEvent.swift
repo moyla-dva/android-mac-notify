@@ -14,5 +14,6 @@ enum LocalServerEvent: Sendable {
     case sharedText(deviceId: String, text: String, sharedAt: Int64)
     case sharedFileTransferUpdated(SharedFileReceiveStatus)
     case sharedFile(SharedFileReceipt)
+    case outboundFileDelivered(deviceId: String, file: OutboundFileRecord)
     case serverFailed(String)
 }

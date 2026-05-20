@@ -18,19 +18,19 @@ private struct SharedFileReceiveCardContent: View {
     let onClose: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: status.systemImageName)
-                    .font(.title3)
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(status.accentColor)
-                    .frame(width: 24, height: 24)
+                    .frame(width: 22, height: 22)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(status.title)
-                        .font(.headline)
+                        .font(.callout.weight(.semibold))
                     Text(status.fileName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(RelayMacTheme.secondaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -47,8 +47,7 @@ private struct SharedFileReceiveCardContent: View {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(AnyButtonStyle(FileReceiveDismissButtonStyle()))
                 .help("隐藏接收状态")
             }
 
@@ -62,22 +61,22 @@ private struct SharedFileReceiveCardContent: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(status.bytesText)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(RelayMacTheme.secondaryText)
                     .lineLimit(1)
 
                 if let speedText = status.speedText {
                     Text(speedText)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.monospaced().weight(.medium))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
                 }
 
                 Spacer()
 
                 if let remainingText = status.remainingText {
                     Text(remainingText)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.monospaced().weight(.medium))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
                 }
             }
 
@@ -85,7 +84,7 @@ private struct SharedFileReceiveCardContent: View {
                 if let message = status.message, !message.isEmpty {
                     Text(message)
                         .font(.caption2)
-                        .foregroundStyle(status.stage == .failed ? Color.red : Color.secondary)
+                        .foregroundStyle(status.stage == .failed ? RelayMacTheme.danger : RelayMacTheme.secondaryText)
                         .lineLimit(1)
                 }
 
@@ -93,16 +92,33 @@ private struct SharedFileReceiveCardContent: View {
 
                 Text("更新于 \(status.updatedDate, style: .time)")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(RelayMacTheme.mutedText)
             }
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(RelayMacTheme.surface, in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.secondary.opacity(0.18), lineWidth: 1)
+                .stroke(RelayMacTheme.border, lineWidth: 1)
         )
+    }
+}
+
+private struct FileReceiveDismissButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption.weight(.semibold))
+            .frame(width: 22, height: 22)
+            .foregroundStyle(RelayMacTheme.secondaryText.opacity(configuration.isPressed ? 0.82 : 1))
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(RelayMacTheme.surfaceRaised.opacity(configuration.isPressed ? 0.72 : 1))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(RelayMacTheme.border, lineWidth: 1)
+            )
     }
 }
 
@@ -142,9 +158,9 @@ private extension SharedFileReceiveStatus {
     var accentColor: Color {
         switch stage {
         case .receiving:
-            return .blue
+            return RelayMacTheme.action
         case .failed:
-            return .red
+            return RelayMacTheme.danger
         }
     }
 

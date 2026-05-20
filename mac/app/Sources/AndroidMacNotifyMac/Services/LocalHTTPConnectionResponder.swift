@@ -36,6 +36,14 @@ struct LocalHTTPConnectionResponder: Sendable {
         await connectionHandler.send(response, on: connection)
     }
 
+    func sendFile(_ response: HTTPFileResponse, on connection: NWConnection) async throws {
+        try await connectionHandler.sendFile(response, on: connection)
+    }
+
+    func route(for request: HTTPRequest) -> LocalHTTPRoute {
+        routeDispatcher.route(for: request)
+    }
+
     func sendErrorResponse(for error: Error, on connection: NWConnection) async {
         guard let response = response(for: error) else {
             return

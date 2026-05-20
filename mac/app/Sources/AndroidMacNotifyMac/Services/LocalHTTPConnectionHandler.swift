@@ -3,6 +3,7 @@ import Network
 
 struct LocalHTTPConnectionHandler: Sendable {
     private static let receiveChunkMaximumLength = 256 * 1024
+    private static let sendChunkMaximumLength = 256 * 1024
     private static let maxHeaderBytes = 32 * 1024
     private static let headerSeparator = Data("\r\n\r\n".utf8)
 
@@ -71,11 +72,24 @@ struct LocalHTTPConnectionHandler: Sendable {
     }
 
     func send(_ response: HTTPResponse, on connection: NWConnection) async {
-        let data = serialize(response: response)
-        await withCheckedContinuation { continuation in
-            connection.send(content: data, completion: .contentProcessed { _ in
-                continuation.resume()
-            })
+        try? await sendData(serialize(response: response), on: connection)
+    }
+
+    func sendFile(_ response: HTTPFileResponse, on connection: NWConnection) async throws {
+        let fileHandle = try FileHandle(forReadingFrom: response.fileURL)
+        defer {
+            try? fileHandle.close()
+        }
+
+        try await sendData(serialize(response: response), on: connection)
+
+        while true {
+            guard let chunk = try fileHandle.read(upToCount: Self.sendChunkMaximumLength),
+                  !chunk.isEmpty
+            else {
+                break
+            }
+            try await sendData(chunk, on: connection)
         }
     }
 
@@ -137,14 +151,45 @@ struct LocalHTTPConnectionHandler: Sendable {
     }
 
     private func serialize(response: HTTPResponse) -> Data {
-        var responseString = "HTTP/1.1 \(response.statusCode) \(response.reasonPhrase)\r\n"
-        for (key, value) in response.headers {
+        var data = serializeHead(
+            statusCode: response.statusCode,
+            reasonPhrase: response.reasonPhrase,
+            headers: response.headers
+        )
+        data.append(response.body)
+        return data
+    }
+
+    private func serialize(response: HTTPFileResponse) -> Data {
+        serializeHead(
+            statusCode: response.statusCode,
+            reasonPhrase: response.reasonPhrase,
+            headers: response.headers
+        )
+    }
+
+    private func serializeHead(
+        statusCode: Int,
+        reasonPhrase: String,
+        headers: [String: String]
+    ) -> Data {
+        var responseString = "HTTP/1.1 \(statusCode) \(reasonPhrase)\r\n"
+        for (key, value) in headers {
             responseString += "\(key): \(value)\r\n"
         }
         responseString += "\r\n"
+        return Data(responseString.utf8)
+    }
 
-        var data = Data(responseString.utf8)
-        data.append(response.body)
-        return data
+    private func sendData(_ data: Data, on connection: NWConnection) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            connection.send(content: data, completion: .contentProcessed { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            })
+        }
     }
 }

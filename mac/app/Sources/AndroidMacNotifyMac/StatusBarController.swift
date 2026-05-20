@@ -25,10 +25,11 @@ final class StatusBarController: NSObject {
             let popover = NSPopover()
             popover.behavior = .transient
             popover.contentSize = NSSize(width: 320, height: 440)
+            popover.appearance = NSAppearance(named: .darkAqua)
             self.popover = popover
         }
 
-        popover?.contentViewController = NSHostingController(
+        let hostingController = NSHostingController(
             rootView: StatusMenuView(
                 appState: appState,
                 onShowMainWindow: { [weak self] in
@@ -43,6 +44,8 @@ final class StatusBarController: NSObject {
                 }
             )
         )
+        hostingController.view.appearance = NSAppearance(named: .darkAqua)
+        popover?.contentViewController = hostingController
 
         if let button = statusItem?.button {
             button.target = self
@@ -196,7 +199,7 @@ final class StatusBarController: NSObject {
             receiverTitle = "开始接力"
         }
         menu.addItem(menuItem(title: receiverTitle, action: #selector(toggleReceiverFromMenu(_:))))
-        menu.addItem(menuItem(title: "打开主窗口", action: #selector(showMainWindowFromMenu(_:))))
+        menu.addItem(menuItem(title: "打开接力记录", action: #selector(showMainWindowFromMenu(_:))))
         menu.addItem(menuItem(title: "设置...", action: #selector(showSettingsFromMenu(_:))))
         menu.addItem(.separator())
         menu.addItem(menuItem(title: "退出 Android Mac Notify", action: #selector(quitFromMenu(_:))))

@@ -7,6 +7,7 @@ struct LocalServerRouteHandlers: Sendable {
     let notification: LocalNotificationHandler
     let session: LocalSessionHandler
     let share: LocalShareHandler
+    let outbox: LocalOutboxHandler
 
     init(
         routeDispatcher: LocalHTTPRouteDispatcher = LocalHTTPRouteDispatcher(),
@@ -14,7 +15,8 @@ struct LocalServerRouteHandlers: Sendable {
         pairing: LocalPairingHandler,
         notification: LocalNotificationHandler = LocalNotificationHandler(),
         session: LocalSessionHandler = LocalSessionHandler(),
-        share: LocalShareHandler = LocalShareHandler()
+        share: LocalShareHandler = LocalShareHandler(),
+        outbox: LocalOutboxHandler = LocalOutboxHandler()
     ) {
         self.routeDispatcher = routeDispatcher
         self.discovery = discovery
@@ -22,5 +24,6 @@ struct LocalServerRouteHandlers: Sendable {
         self.notification = notification
         self.session = session
         self.share = share
+        self.outbox = outbox
     }
 }

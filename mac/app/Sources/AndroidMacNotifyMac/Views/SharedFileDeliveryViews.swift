@@ -7,16 +7,17 @@ struct SharedFileDeliveryHistoryRow: View {
     @ObservedObject var appState: AppState
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: group.fileCount > 1 ? "doc.on.doc" : "doc")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
+                .font(.body.weight(.medium))
+                .foregroundStyle(RelayMacTheme.accent)
+                .frame(width: 22, height: 22)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(titleText)
                         .font(.callout.weight(.medium))
+                        .foregroundStyle(RelayMacTheme.primaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
 
@@ -26,23 +27,32 @@ struct SharedFileDeliveryHistoryRow: View {
                 }
 
                 Text(sharedFileSubtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(RelayMacTheme.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
 
-            Text(group.receivedDate, style: .time)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(group.receivedDate, style: .time)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(RelayMacTheme.secondaryText)
 
-            SharedFileCompactActionButtons(group: group, appState: appState)
+                HStack(spacing: 6) {
+                    StateBadge(text: "已保存", tone: .success)
+                    if group.fileCount > 1 {
+                        StateBadge(text: "\(group.fileCount) 个", tone: .neutral)
+                    } else if let sizeText = group.latestSummary.sharedFileSizeText {
+                        StateBadge(text: sizeText, tone: .neutral)
+                    }
+                    SharedFileCompactActionButtons(group: group, appState: appState)
+                }
+            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.secondary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 0)
+        .padding(.vertical, 10)
     }
 
     private var titleText: String {
@@ -62,11 +72,8 @@ struct SharedFileDeliveryHistoryRow: View {
             return "\(previewNames)\(suffix)"
         }
         let summary = group.latestSummary
-        if let size = summary.sharedFileSizeText, let path = summary.sharedFilePath {
-            return "\(size) · \(path)"
-        }
         if let path = summary.sharedFilePath {
-            return path
+            return URL(fileURLWithPath: path).deletingLastPathComponent().path
         }
         return summary.primaryPreview
     }
@@ -83,7 +90,7 @@ private struct SharedFileCompactActionButtons: View {
             } label: {
                 Image(systemName: "folder")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(AnyButtonStyle(FileMicroActionButtonStyle()))
             .help(group.fileCount > 1 ? "在 Finder 中显示这批文件" : "在 Finder 中显示文件")
             .accessibilityLabel(group.fileCount > 1 ? "显示全部" : "显示文件")
 
@@ -92,11 +99,28 @@ private struct SharedFileCompactActionButtons: View {
             } label: {
                 Image(systemName: "doc.on.clipboard")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(AnyButtonStyle(FileMicroActionButtonStyle()))
             .help(group.fileCount > 1 ? "复制这批文件的保存路径" : "复制文件路径")
             .accessibilityLabel(group.fileCount > 1 ? "复制全部路径" : "复制路径")
         }
         .fixedSize()
+    }
+}
+
+private struct FileMicroActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption.weight(.semibold))
+            .frame(width: 24, height: 22)
+            .foregroundStyle(RelayMacTheme.secondaryText.opacity(configuration.isPressed ? 0.82 : 1))
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(RelayMacTheme.surfaceRaised.opacity(configuration.isPressed ? 0.72 : 1))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(RelayMacTheme.border, lineWidth: 1)
+            )
     }
 }
 

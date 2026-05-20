@@ -152,6 +152,31 @@ struct ShareFileAcceptedResponse: Codable, Sendable {
     let size: Int64
 }
 
+struct OutboundFileSummary: Codable, Equatable, Identifiable, Sendable {
+    let id: String
+    let fileName: String
+    let size: Int64
+    let mimeType: String?
+    let createdAt: Int64
+}
+
+struct OutboundFileListResponse: Codable, Sendable {
+    let files: [OutboundFileSummary]
+    let serverTime: Int64
+}
+
+struct OutboundFileAckRequest: Codable, Sendable {
+    let deviceId: String
+    let receivedAt: Int64
+    let savedPath: String?
+}
+
+struct OutboundFileAckResponse: Codable, Sendable {
+    let ok: Bool
+    let fileId: String
+    let serverTime: Int64
+}
+
 struct SharedFileReceipt: Codable, Equatable, Sendable {
     let shareId: String
     let batchId: String?

@@ -147,6 +147,9 @@ extension AppState {
                 publishActionPromptIfNeeded(for: projection.summary)
             }
 
+        case let .outboundFileDelivered(_, file):
+            handleOutboundFileDelivered(file)
+
         case let .serverFailed(message):
             applyLocalServerFailure(message: message)
         }

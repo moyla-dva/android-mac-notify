@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct DashboardSection<Content: View>: View {
+struct RelaySection<Content: View>: View {
     let title: String
     let systemImage: String
     let accessoryText: String?
@@ -29,10 +29,10 @@ struct DashboardSection<Content: View>: View {
                 if let accessoryText {
                     Text(accessoryText)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(RelayMacTheme.secondaryText)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.08), in: Capsule())
+                        .background(RelayMacTheme.surfaceRaised, in: Capsule())
                 }
             }
 
@@ -49,7 +49,7 @@ struct InlineFeedback: View {
     var body: some View {
         Label(message, systemImage: isFailure ? "exclamationmark.triangle" : "checkmark.circle")
             .font(.callout)
-            .foregroundStyle(isFailure ? .orange : .secondary)
+            .foregroundStyle(isFailure ? RelayMacTheme.warning : RelayMacTheme.secondaryText)
             .padding(.vertical, 8)
     }
 }
@@ -61,10 +61,10 @@ struct EmptySectionRow: View {
     var body: some View {
         Label(title, systemImage: systemImage)
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(RelayMacTheme.secondaryText)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .background(RelayMacTheme.surface, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -91,13 +91,13 @@ struct StateBadge: View {
     private var foregroundColor: Color {
         switch tone {
         case .neutral:
-            return .secondary
+            return RelayMacTheme.secondaryText
         case .accent:
-            return .accentColor
+            return RelayMacTheme.action
         case .success:
-            return .green
+            return RelayMacTheme.accent
         case .warning:
-            return .orange
+            return RelayMacTheme.warning
         }
     }
 
@@ -133,11 +133,11 @@ struct RoutingExplanationLine: View {
     private var foregroundColor: Color {
         switch explanation.tone {
         case .neutral:
-            return .secondary
+            return RelayMacTheme.secondaryText
         case .accent:
-            return .accentColor
+            return RelayMacTheme.action
         case .warning:
-            return .orange
+            return RelayMacTheme.warning
         }
     }
 }

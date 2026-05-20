@@ -71,3 +71,10 @@ struct HTTPResponse: Sendable {
         )
     }
 }
+
+struct HTTPFileResponse: Sendable {
+    let statusCode: Int
+    let reasonPhrase: String
+    let headers: [String: String]
+    let fileURL: URL
+}

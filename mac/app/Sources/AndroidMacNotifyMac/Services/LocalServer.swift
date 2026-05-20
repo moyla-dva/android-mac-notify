@@ -60,6 +60,14 @@ actor LocalServer {
         routingState.sharedFileDirectoryURL = directoryURL
     }
 
+    func enqueueOutboundFiles(_ fileURLs: [URL]) -> [OutboundFileRecord] {
+        routingState.outboundFileStore.enqueue(fileURLs: fileURLs, now: runtime.nowMillis())
+    }
+
+    func currentOutboundFiles() -> [OutboundFileRecord] {
+        routingState.outboundFileStore.pendingRecords
+    }
+
     func start(host: String, port: Int) async throws -> LocalServerSnapshot {
         try await loadPersistedStateIfNeeded()
 
@@ -126,6 +134,7 @@ actor LocalServer {
                 pairingApprovalStore: &pairingApprovalStore
             )
         }
+        routingState.outboundFileStore.removeAll()
 
         lifecycleCoordinator.rotatePairingTokenIfRunning(
             endpoint: endpoint,
@@ -216,6 +225,14 @@ actor LocalServer {
         )
         await finalize(execution.finalization)
         return execution.response
+    }
+
+    func prepareOutboundFileDownload(fileId: String, request: HTTPRequest) async throws -> HTTPFileResponse {
+        try routeExecutor.prepareOutboundFileDownload(
+            fileId: fileId,
+            request: request,
+            routingState: &routingState
+        )
     }
 
     func handleStreamedShareFile(_ head: HTTPRequestHead, on connection: NWConnection) async throws -> HTTPResponse {
