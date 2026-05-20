@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Android Mac Notify — Mac Surfaces Atlas V1</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      --bg: #070707;
+      --panel: #101010;
+      --panel-2: #161616;
+      --panel-3: #1d1d1d;
+      --ink: #f1eee8;
+      --ink-2: #b0a79b;
+      --ink-3: #726a61;
+      --ink-4: #504a44;
+      --line: rgba(255,255,255,0.08);
+      --line-2: rgba(255,255,255,0.12);
+      --line-3: rgba(255,255,255,0.18);
+      --green: #4ade80;
+      --green-dim: rgba(74,222,128,0.11);
+      --green-line: rgba(74,222,128,0.24);
+      --amber: #f4c14d;
+      --amber-dim: rgba(244,193,77,0.11);
+      --amber-line: rgba(244,193,77,0.24);
+      --blue: #73a8fb;
+      --blue-dim: rgba(115,168,251,0.11);
+      --blue-line: rgba(115,168,251,0.24);
+      --red: #f87171;
+      --red-dim: rgba(248,113,113,0.11);
+      --red-line: rgba(248,113,113,0.24);
+      --shadow: 0 32px 88px rgba(0, 0, 0, 0.5);
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+      --sans: "Syne", "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(74,222,128,0.04), transparent 20%),
+        radial-gradient(circle at 88% 0%, rgba(115,168,251,0.04), transparent 20%),
+        linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px),
+        var(--bg);
+      background-size: auto, auto, 24px 24px, 24px 24px;
+      color: var(--ink);
+      font-family: var(--sans);
+    }
+
+    body {
+      padding: 36px 28px 80px;
+    }
+
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.05fr 320px;
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line-2);
+    }
+
+    .eyebrow {
+      font: 700 10px/1.2 var(--mono);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(40px, 6vw, 74px);
+      line-height: 0.93;
+      letter-spacing: -0.04em;
+      font-weight: 600;
+      max-width: 900px;
+    }
+
+    .lead {
+      margin: 0;
+      max-width: 900px;
+      color: var(--ink-2);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+
+    .fact-box {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255,255,255,0.02);
+      padding: 16px 18px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .fact-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font: 500 10px/1.4 var(--mono);
+      color: var(--ink-3);
+      text-transform: uppercase;
+    }
+
+    .fact-row strong {
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .pill {
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.02);
+      color: var(--ink-3);
+      font: 500 10px/1 var(--mono);
+      letter-spacing: 0.03em;
+    }
+
+    .atlas {
+      display: grid;
+      gap: 28px;
+    }
+
+    .spec-section {
+      display: grid;
+      gap: 14px;
+    }
+
+    .section-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .section-meta h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1;
+      font-weight: 600;
+    }
+
+    .section-meta p {
+      margin: 0;
+      color: var(--ink-3);
+      font: 500 10px/1.4 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .window {
+      border: 1px solid var(--line-2);
+      border-radius: 22px;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0)), var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .chrome {
+      height: 42px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-4);
+      font: 700 11px/1 var(--mono);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      background: rgba(255,255,255,0.015);
+    }
+
+    .window-body {
+      display: grid;
+      grid-template-columns: 190px 1fr;
+      min-height: 620px;
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--line);
+      background: #121212;
+      padding: 20px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .side-copy {
+      padding: 4px 8px 0;
+      display: grid;
+      gap: 6px;
+    }
+
+    .side-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .side-sub {
+      color: var(--ink-3);
+      font: 500 10px/1.5 var(--mono);
+    }
+
+    .group {
+      display: grid;
+      gap: 6px;
+    }
+
+    .group-label {
+      padding: 0 8px 6px;
+      color: var(--ink-4);
+      font: 700 10px/1 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 10px 10px 8px;
+      border-radius: 12px;
+      color: var(--ink-2);
+      position: relative;
+      min-height: 40px;
+    }
+
+    .nav.active {
+      background: rgba(255,255,255,0.02);
+      color: var(--ink);
+    }
+
+    .nav.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 9px;
+      bottom: 9px;
+      width: 2px;
+      border-radius: 999px;
+      background: var(--ink);
+    }
+
+    .nav-icon {
+      width: 18px;
+      color: #877f75;
+      font: 700 12px/1 var(--mono);
+      text-align: center;
+    }
+
+    .count {
+      margin-left: auto;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #272727;
+      color: #9e9488;
+      font: 700 10px/1 var(--mono);
+    }
+
+    .count.amber {
+      background: var(--amber);
+      color: rgba(0,0,0,0.78);
+    }
+
+    .device-dock {
+      margin-top: auto;
+      padding: 12px 8px 0;
+      border-top: 1px solid var(--line);
+      display: grid;
+      gap: 6px;
+    }
+
+    .device-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(74,222,128,0.08);
+    }
+
+    .device-meta {
+      color: var(--ink-3);
+      font: 500 10px/1.45 var(--mono);
+    }
+
+    .surface {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: #0b0b0b;
+    }
+
+    .surface-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: flex-start;
+      padding: 24px 26px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .surface-head h3 {
+      margin: 0 0 6px;
+      font-size: 30px;
+      line-height: 1;
+    }
+
+    .surface-head p {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .status-bubble {
+      border: 1px solid var(--line);
+      background: #101010;
+      border-radius: 999px;
+      padding: 10px 14px;
+      color: var(--green);
+      font: 700 12px/1 var(--mono);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .content {
+      padding: 22px 26px 28px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .stat-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .micro-pill {
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--ink-3);
+      font: 500 9px/1 var(--mono);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .ledger {
+      border-top: 1px solid var(--line);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: start;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .row-main {
+      display: flex;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .glyph {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--ink-2);
+      font: 700 13px/1 var(--mono);
+    }
+
+    .glyph.amber { background: var(--amber-dim); border-color: var(--amber-line); color: var(--amber); }
+    .glyph.blue { background: var(--blue-dim); border-color: var(--blue-line); color: var(--blue); }
+    .glyph.green { background: var(--green-dim); border-color: var(--green-line); color: var(--green); }
+    .glyph.red { background: var(--red-dim); border-color: rgba(248,113,113,0.24); color: var(--red); }
+
+    .row-copy {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 16px;
+      line-height: 1.2;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-sub {
+      color: var(--ink-2);
+      font: 500 11px/1.55 var(--mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-right {
+      display: grid;
+      justify-items: end;
+      gap: 8px;
+      min-width: 126px;
+    }
+
+    .time {
+      color: var(--ink-2);
+      font: 700 11px/1 var(--mono);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .tag {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #171717;
+      color: var(--ink-2);
+      font: 700 11px/1 var(--mono);
+    }
+
+    .tag.green { background: var(--green-dim); border-color: var(--green-line); color: var(--green); }
+    .tag.blue { background: var(--blue-dim); border-color: var(--blue-line); color: var(--blue); }
+    .tag.amber { background: var(--amber-dim); border-color: var(--amber-line); color: var(--amber); }
+    .tag.red { background: var(--red-dim); border-color: rgba(248,113,113,0.24); color: var(--red); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+
+    .folder-board {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)), var(--panel);
+      border: 1px solid var(--line-3);
+      border-radius: 22px;
+      padding: 26px;
+      position: relative;
+    }
+
+    .folder-tab {
+      position: absolute;
+      top: -1px;
+      left: 20px;
+      transform: translateY(-52%);
+      padding: 10px 15px;
+      border: 1px solid var(--line-3);
+      border-bottom: 0;
+      border-top-left-radius: 14px;
+      border-top-right-radius: 14px;
+      background: linear-gradient(180deg, #212121, #1a1a1a);
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+    }
+
+    .folder-tab span:last-child {
+      color: var(--ink-3);
+      font: 700 10px/1 var(--mono);
+      text-transform: uppercase;
+    }
+
+    .folder-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .path-block, .mini-stack, .system-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .path-meta {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      color: var(--ink-2);
+      font: 700 10px/1 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .default-chip {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #282623;
+      color: #9d9489;
+      font-size: 10px;
+    }
+
+    .path-value {
+      font-size: 19px;
+      line-height: 1.35;
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    .path-desc {
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 640px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+
+    .btn {
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line-3);
+      background: #171717;
+      color: var(--ink);
+      font: 700 14px/1 var(--sans);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn.primary {
+      background: var(--green);
+      border-color: rgba(74,222,128,0.28);
+      color: rgba(0,0,0,0.82);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
+    }
+
+    .mini-card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 15px 16px 14px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .mini-label {
+      color: var(--ink-3);
+      font: 700 10px/1 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .mini-value {
+      font-size: 24px;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .mini-note {
+      color: var(--ink-2);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .system-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .thin-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 15px 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .thin-card h4 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .thin-card p {
+      margin: 0;
+      color: var(--ink-2);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .thin-list {
+      display: grid;
+      gap: 10px;
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+
+    .thin-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--ink-2);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .thin-item strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .empty {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      padding: 20px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .empty-copy {
+      display: grid;
+      gap: 6px;
+    }
+
+    .empty-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .empty-desc {
+      color: var(--ink-2);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 1200px) {
+      .hero { grid-template-columns: 1fr; }
+      .two-col,
+      .folder-grid,
+      .system-grid { grid-template-columns: 1fr; }
+      .window-body { grid-template-columns: 1fr; }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div>
+        <div class="eyebrow">Mac Review Surfaces Atlas</div>
+        <h1>把所有内部页先设计成一套，再决定如何落代码。</h1>
+        <p class="lead">这份 HTML 不是从现有 SwiftUI 反推出来的，而是从项目规划、规则包和已经确认过的语言母本出发，把 Mac 端内部所有页面细节统一到同一种气味里。文件页保留更明显的文件夹表面，其余页面继续服从账本式 review surface。</p>
+      </div>
+
+      <aside class="fact-box">
+        <div class="fact-row"><span>Primary</span><strong>Menu Bar Popover</strong></div>
+        <div class="fact-row"><span>Review Surface</span><strong>Mac Main Window</strong></div>
+        <div class="fact-row"><span>Grammar</span><strong>Ledger First</strong></div>
+        <div class="fact-row"><span>Exception</span><strong>File Page = Folder Surface</strong></div>
+      </aside>
+    </header>
+
+    <div class="pill-row">
+      <div class="pill">Quiet relay utility</div>
+      <div class="pill">Mac review surface</div>
+      <div class="pill">History over dashboard</div>
+      <div class="pill">Folder semantics only where deserved</div>
+      <div class="pill">Android is support, not mirror</div>
+    </div>
+
+    <div class="atlas">
+      <section class="spec-section">
+        <div class="section-meta">
+          <h2>主账本：今日历史</h2>
+          <p>history / audit / recovery</p>
+        </div>
+
+        <div class="window">
+          <div class="chrome">Android Mac Notify</div>
+          <div class="window-body">
+            <aside class="sidebar">
+              <div class="side-copy">
+                <div class="side-title">接力记录</div>
+                <div class="side-sub">主窗口负责追溯、筛查、恢复，不负责日常短动作。</div>
+              </div>
+
+              <div class="group">
+                <div class="group-label">动作</div>
+                <div class="nav active"><span class="nav-icon">◴</span>今日历史 <span class="count amber">14</span></div>
+                <div class="nav"><span class="nav-icon">#</span>验证码 <span class="count">5</span></div>
+                <div class="nav"><span class="nav-icon">↗</span>链接 <span class="count">6</span></div>
+                <div class="nav"><span class="nav-icon">⌂</span>文件 <span class="count">3</span></div>
+              </div>
+
+              <div class="group">
+                <div class="group-label">系统</div>
+                <div class="nav"><span class="nav-icon">◎</span>连接状态</div>
+                <div class="nav"><span class="nav-icon">≣</span>接力规则 <span class="count">8</span></div>
+                <div class="nav"><span class="nav-icon">!</span>诊断</div>
+              </div>
+
+              <div class="device-dock">
+                <div class="device-line"><span class="dot"></span>OCE-AN10</div>
+                <div class="device-meta">192.168.43.158 · 最近接力 2 分钟前</div>
+              </div>
+            </aside>
+
+            <main class="surface">
+              <div class="surface-head">
+                <div>
+                  <h3>今日历史</h3>
+                  <p>不是控制台，而是所有 Android 事件在 Mac 端留下的可信记录。</p>
+                </div>
+                <div class="status-bubble"><span>(⌁)</span><span>14 条事件 · 9 已处理</span></div>
+              </div>
+
+              <div class="content">
+                <div class="stat-line">
+                  <div class="micro-pill">验证码 5</div>
+                  <div class="micro-pill">链接 6</div>
+                  <div class="micro-pill">文件 3</div>
+                  <div class="micro-pill">过滤 1</div>
+                </div>
+
+                <div class="ledger">
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph amber">#</div>
+                      <div class="row-copy">
+                        <div class="row-title">验证码 847291</div>
+                        <div class="row-sub">支付宝 · 短信</div>
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <div class="time">17:21</div>
+                      <div class="tag-row">
+                        <div class="tag green">已复制</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph blue">↗</div>
+                      <div class="row-copy">
+                        <div class="row-title">linear.app/changelog/2026</div>
+                        <div class="row-sub">Chrome · 分享</div>
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <div class="time">17:18</div>
+                      <div class="tag-row">
+                        <div class="tag blue">已打开</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph green">⌂</div>
+                      <div class="row-copy">
+                        <div class="row-title">Brand-Kit-v3.zip</div>
+                        <div class="row-sub">Android 分享到 Mac · 42 MB</div>
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <div class="time">17:05</div>
+                      <div class="tag-row">
+                        <div class="tag blue">已保存</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph red">·</div>
+                      <div class="row-copy">
+                        <div class="row-title">美团外卖已取消</div>
+                        <div class="row-sub">美团 · 通知（已过滤）</div>
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <div class="time">14:12</div>
+                      <div class="tag-row">
+                        <div class="tag">已过滤</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <div class="section-meta">
+          <h2>动作子页：验证码 / 链接</h2>
+          <p>same ledger, narrower semantics</p>
+        </div>
+
+        <div class="two-col">
+          <div class="window">
+            <div class="chrome">Android Mac Notify</div>
+            <div class="window-body">
+              <aside class="sidebar">
+                <div class="side-copy">
+                  <div class="side-title">接力记录</div>
+                  <div class="side-sub">页面语法不换，只是语义更专。</div>
+                </div>
+                <div class="group">
+                  <div class="group-label">动作</div>
+                  <div class="nav"><span class="nav-icon">◴</span>今日历史</div>
+                  <div class="nav active"><span class="nav-icon">#</span>验证码 <span class="count">5</span></div>
+                  <div class="nav"><span class="nav-icon">↗</span>链接</div>
+                  <div class="nav"><span class="nav-icon">⌂</span>文件</div>
+                </div>
+              </aside>
+
+              <main class="surface">
+                <div class="surface-head">
+                  <div>
+                    <h3>验证码</h3>
+                    <p>让时效性最强的记录读起来更快，不改变账本语法。</p>
+                  </div>
+                  <div class="status-bubble"><span>(#)</span><span>5 条</span></div>
+                </div>
+
+                <div class="content">
+                  <div class="ledger">
+                    <div class="row">
+                      <div class="row-main">
+                        <div class="glyph amber">#</div>
+                        <div class="row-copy">
+                          <div class="row-title">847291</div>
+                          <div class="row-sub">支付宝 · 短信 · 30 秒前</div>
+                        </div>
+                      </div>
+                      <div class="row-right">
+                        <div class="tag-row"><div class="tag green">已复制</div></div>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-main">
+                        <div class="glyph amber">#</div>
+                        <div class="row-copy">
+                          <div class="row-title">392041</div>
+                          <div class="row-sub">微信 · 短信 · 15 分钟前</div>
+                        </div>
+                      </div>
+                      <div class="row-right">
+                        <div class="tag-row"><div class="tag">已忽略</div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </main>
+            </div>
+          </div>
+
+          <div class="window">
+            <div class="chrome">Android Mac Notify</div>
+            <div class="window-body">
+              <aside class="sidebar">
+                <div class="side-copy">
+                  <div class="side-title">接力记录</div>
+                  <div class="side-sub">链接页更像已处理网页入口表。</div>
+                </div>
+                <div class="group">
+                  <div class="group-label">动作</div>
+                  <div class="nav"><span class="nav-icon">◴</span>今日历史</div>
+                  <div class="nav"><span class="nav-icon">#</span>验证码</div>
+                  <div class="nav active"><span class="nav-icon">↗</span>链接 <span class="count">6</span></div>
+                  <div class="nav"><span class="nav-icon">⌂</span>文件</div>
+                </div>
+              </aside>
+
+              <main class="surface">
+                <div class="surface-head">
+                  <div>
+                    <h3>链接</h3>
+                    <p>打开动作更显眼，但内容层级仍然像账本，不像浏览器书签页。</p>
+                  </div>
+                  <div class="status-bubble"><span>(↗)</span><span>6 条</span></div>
+                </div>
+
+                <div class="content">
+                  <div class="ledger">
+                    <div class="row">
+                      <div class="row-main">
+                        <div class="glyph blue">↗</div>
+                        <div class="row-copy">
+                          <div class="row-title">gm · 京东 JD.com</div>
+                          <div class="row-sub">短信 · JD.com</div>
+                        </div>
+                      </div>
+                      <div class="row-right">
+                        <div class="time">08:19</div>
+                        <div class="tag-row"><div class="tag blue">已打开</div></div>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="row-main">
+                        <div class="glyph blue">↗</div>
+                        <div class="row-copy">
+                          <div class="row-title">linear.app/changelog/2026</div>
+                          <div class="row-sub">Telegram · 消息</div>
+                        </div>
+                      </div>
+                      <div class="row-right">
+                        <div class="time">07:48</div>
+                        <div class="tag-row"><div class="tag blue">已打开</div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <div class="section-meta">
+          <h2>文件页：独立的文件夹表面</h2>
+          <p>same family, different surface semantics</p>
+        </div>
+
+        <div class="window">
+          <div class="chrome">Android Mac Notify</div>
+          <div class="window-body">
+            <aside class="sidebar">
+              <div class="side-copy">
+                <div class="side-title">接力记录</div>
+                <div class="side-sub">文件页不是纯账本，它需要更明显的工作区感。</div>
+              </div>
+
+              <div class="group">
+                <div class="group-label">动作</div>
+                <div class="nav"><span class="nav-icon">◴</span>今日历史</div>
+                <div class="nav"><span class="nav-icon">#</span>验证码</div>
+                <div class="nav"><span class="nav-icon">↗</span>链接</div>
+                <div class="nav active"><span class="nav-icon">⌂</span>文件 <span class="count">3</span></div>
+              </div>
+
+              <div class="group">
+                <div class="group-label">系统</div>
+                <div class="nav"><span class="nav-icon">◎</span>连接状态</div>
+                <div class="nav"><span class="nav-icon">≣</span>接力规则</div>
+                <div class="nav"><span class="nav-icon">!</span>诊断</div>
+              </div>
+            </aside>
+
+            <main class="surface">
+              <div class="surface-head">
+                <div>
+                  <h3>文件</h3>
+                  <p>发送入口、接收保存目录、待接收队列、来自 Android 的落盘记录。</p>
+                </div>
+                <div class="status-bubble"><span>(⌂)</span><span>0 批记录 · 2 个待接收</span></div>
+              </div>
+
+              <div class="content">
+                <div class="folder-board">
+                  <div class="folder-tab"><span>文件工作区</span><span>Folder Surface</span></div>
+
+                  <div class="folder-grid">
+                    <div class="path-block">
+                      <div class="path-meta">
+                        <span>接收保存目录</span>
+                        <span class="default-chip">默认</span>
+                      </div>
+                      <div class="path-value">/Users/vainve/Downloads/Android Mac Notify</div>
+                      <div class="path-desc">这里定义 Android 文件落到 Mac 的默认位置。向手机发送文件时，你可以从任意目录挑选文件，不会被锁死在这个文件夹里。</div>
+
+                      <div class="actions">
+                        <button class="btn primary">＋ 发送到手机</button>
+                        <button class="btn">⌂ 打开目录</button>
+                      </div>
+                    </div>
+
+                    <div class="mini-stack">
+                      <div class="mini-card">
+                        <div class="mini-label">等待手机接收</div>
+                        <div class="mini-value">2</div>
+                        <div class="mini-note">Mac 已经把文件挂到待取走队列里，手机下一次轮询会把它们取走。</div>
+                      </div>
+                      <div class="mini-card">
+                        <div class="mini-label">来自 Android</div>
+                        <div class="mini-value">0 批</div>
+                        <div class="mini-note">Android 投递到 Mac 的文件不会停留在弹窗里，而是在这里形成可回看的落盘账本。</div>
+                      </div>
+                      <div class="mini-card">
+                        <div class="mini-label">发送来源</div>
+                        <div class="mini-value">任意目录</div>
+                        <div class="mini-note">发送到手机只依赖文件选择器，不依赖上面的接收保存目录。</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="two-col">
+                  <section>
+                    <div class="section-meta">
+                      <h2>等待手机接收</h2>
+                      <p>pending outbound</p>
+                    </div>
+
+                    <div class="ledger">
+                      <div class="row">
+                        <div class="row-main">
+                          <div class="glyph green">→</div>
+                          <div class="row-copy">
+                            <div class="row-title">product-shot-01.png</div>
+                            <div class="row-sub">/tmp/android-mac-notify-ui-samples</div>
+                          </div>
+                        </div>
+                        <div class="row-right">
+                          <div class="time">18:24</div>
+                          <div class="tag-row">
+                            <div class="tag">24 bytes</div>
+                            <div class="tag green">待接收</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="row">
+                        <div class="row-main">
+                          <div class="glyph green">→</div>
+                          <div class="row-copy">
+                            <div class="row-title">Quarterly-Report-Q2.pdf</div>
+                            <div class="row-sub">/tmp/android-mac-notify-ui-samples</div>
+                          </div>
+                        </div>
+                        <div class="row-right">
+                          <div class="time">18:21</div>
+                          <div class="tag-row">
+                            <div class="tag">29 bytes</div>
+                            <div class="tag green">待接收</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section>
+                    <div class="section-meta">
+                      <h2>来自 Android</h2>
+                      <p>inbound history</p>
+                    </div>
+
+                    <div class="empty">
+                      <div class="glyph blue">·</div>
+                      <div class="empty-copy">
+                        <div class="empty-title">还没有文件投递记录</div>
+                        <div class="empty-desc">Android 分享到 Mac 的文件会在这里形成可追溯账本；空态也应该像“没有记录的列表”，而不是单独的大说明卡。</div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+
+      <section class="spec-section">
+        <div class="section-meta">
+          <h2>系统页：连接状态 / 接力规则 / 诊断</h2>
+          <p>system support, still inside the same family</p>
+        </div>
+
+        <div class="system-grid">
+          <div class="window">
+            <div class="chrome">Android Mac Notify</div>
+            <div class="surface">
+              <div class="surface-head">
+                <div>
+                  <h3>连接状态</h3>
+                  <p>可信状态比统计更重要。</p>
+                </div>
+                <div class="status-bubble"><span>(◎)</span><span>同一 Wi‑Fi</span></div>
+              </div>
+              <div class="content">
+                <div class="thin-card">
+                  <h4>OCE-AN10 正在接力</h4>
+                  <p>主设备最近一次接力发生在 2 分钟前。菜单栏可以立即处理新动作，主窗口只负责查看与确认。</p>
+                  <div class="thin-list">
+                    <div class="thin-item"><span>网络</span><strong>192.168.43.158 / 同一 Wi‑Fi</strong></div>
+                    <div class="thin-item"><span>边缘动作</span><strong>最近 30 分钟 6 条</strong></div>
+                    <div class="thin-item"><span>文件接收</span><strong>保存目录已确认</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="window">
+            <div class="chrome">Android Mac Notify</div>
+            <div class="surface">
+              <div class="surface-head">
+                <div>
+                  <h3>接力规则</h3>
+                  <p>规则页更像一张“接力如何被解释”的表，而不是设置墙。</p>
+                </div>
+                <div class="status-bubble"><span>(≣)</span><span>8 条规则</span></div>
+              </div>
+              <div class="content">
+                <div class="ledger">
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph amber">#</div>
+                      <div class="row-copy">
+                        <div class="row-title">验证码短信即时复制</div>
+                        <div class="row-sub">含 4-8 位数字组合时，优先进入菜单栏动作</div>
+                      </div>
+                    </div>
+                    <div class="row-right"><div class="tag-row"><div class="tag green">即时</div></div></div>
+                  </div>
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph blue">↗</div>
+                      <div class="row-copy">
+                        <div class="row-title">链接分享入账并可直接打开</div>
+                        <div class="row-sub">保留来源应用与原始域名</div>
+                      </div>
+                    </div>
+                    <div class="row-right"><div class="tag-row"><div class="tag blue">入账</div></div></div>
+                  </div>
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="glyph red">·</div>
+                      <div class="row-copy">
+                        <div class="row-title">静默通知不过度打断</div>
+                        <div class="row-sub">默认只写入历史，不抢菜单栏焦点</div>
+                      </div>
+                    </div>
+                    <div class="row-right"><div class="tag-row"><div class="tag">静默</div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="window">
+            <div class="chrome">Android Mac Notify</div>
+            <div class="surface">
+              <div class="surface-head">
+                <div>
+                  <h3>诊断</h3>
+                  <p>诊断不需要夸张工具感，只要诚实、可复制、可恢复。</p>
+                </div>
+                <div class="status-bubble"><span>(!)</span><span>最近异常 1 项</span></div>
+              </div>
+              <div class="content">
+                <div class="thin-card">
+                  <h4>最近一次中断</h4>
+                  <p>18:09 出现一次后台节能暂停。Android 重新唤醒后，18:12 已恢复连接。</p>
+                  <div class="thin-list">
+                    <div class="thin-item"><span>原因</span><strong>后台节能</strong></div>
+                    <div class="thin-item"><span>恢复</span><strong>自动重连成功</strong></div>
+                    <div class="thin-item"><span>建议</span><strong>保持可靠性设置开启</strong></div>
+                  </div>
+                </div>
+
+                <div class="actions">
+                  <button class="btn">复制诊断摘要</button>
+                  <button class="btn">重新检查</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

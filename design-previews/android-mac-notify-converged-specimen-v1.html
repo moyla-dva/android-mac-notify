@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Android Mac Notify - Converged Specimen V1</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+    :root {
+      --bg: #050607;
+      --bg-soft: #0a0c0d;
+      --panel: rgba(15, 17, 18, 0.92);
+      --panel-2: rgba(18, 21, 23, 0.96);
+      --panel-3: #141719;
+      --panel-4: #0f1113;
+      --line: rgba(255, 255, 255, 0.06);
+      --line-strong: rgba(255, 255, 255, 0.11);
+      --text: #f3efe8;
+      --muted: rgba(243, 239, 232, 0.67);
+      --soft: rgba(243, 239, 232, 0.38);
+      --amber: #f0bf50;
+      --amber-bg: rgba(240, 191, 80, 0.12);
+      --blue: #6ca9ff;
+      --blue-bg: rgba(108, 169, 255, 0.12);
+      --green: #5ad689;
+      --green-bg: rgba(90, 214, 137, 0.12);
+      --gray: #81878d;
+      --gray-bg: rgba(129, 135, 141, 0.12);
+      --danger: #ee7f76;
+      --shadow: 0 36px 90px rgba(0, 0, 0, 0.48);
+      --window-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+      --radius: 26px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(108, 169, 255, 0.08), transparent 24%),
+        radial-gradient(circle at 100% 0%, rgba(240, 191, 80, 0.08), transparent 18%),
+        linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px),
+        var(--bg);
+      background-size: auto, auto, 28px 28px, 28px 28px;
+      color: var(--text);
+      font-family: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
+    }
+
+    body {
+      padding: 28px 22px 48px;
+    }
+
+    .page {
+      width: min(1460px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 28px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      margin-bottom: 14px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--soft);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Syne", sans-serif;
+      font-size: clamp(34px, 5.8vw, 62px);
+      line-height: 0.94;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      max-width: 900px;
+    }
+
+    .header-note {
+      max-width: 300px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .principles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .principle {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 16px 18px;
+      display: grid;
+      gap: 8px;
+      min-height: 132px;
+    }
+
+    .principle span {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--soft);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .principle strong {
+      font-size: 20px;
+      line-height: 1.1;
+      font-weight: 600;
+    }
+
+    .principle p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 430px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .surface-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .surface-title strong {
+      font-size: 24px;
+      font-family: "Syne", sans-serif;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .surface-title span {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--soft);
+    }
+
+    .menu-stage {
+      display: grid;
+      gap: 0;
+    }
+
+    .menu-bar {
+      height: 46px;
+      border-radius: 13px 13px 0 0;
+      border: 1px solid var(--line-strong);
+      border-bottom: 0;
+      padding: 0 16px;
+      background: rgba(24, 26, 28, 0.94);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--soft);
+    }
+
+    .menu-side {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .menu-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 8px;
+      padding: 4px 10px;
+      background: rgba(90, 214, 137, 0.08);
+      border: 1px solid rgba(90, 214, 137, 0.18);
+      color: var(--text);
+    }
+
+    .menu-chip b {
+      display: inline-flex;
+      min-width: 16px;
+      height: 16px;
+      justify-content: center;
+      align-items: center;
+      border-radius: 999px;
+      background: var(--amber);
+      color: #0b0b0b;
+      font-size: 10px;
+    }
+
+    .menu-panel {
+      background: rgba(16, 18, 20, 0.985);
+      border: 1px solid var(--line-strong);
+      border-top: 0;
+      border-radius: 0 0 20px 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .menu-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .menu-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(90, 214, 137, 0.42);
+      animation: pulse 1.9s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(90, 214, 137, 0.42); }
+      60% { box-shadow: 0 0 0 8px rgba(90, 214, 137, 0); }
+    }
+
+    .menu-list {
+      display: grid;
+    }
+
+    .menu-row {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      align-items: start;
+    }
+
+    .menu-row:last-child {
+      border-bottom: 0;
+    }
+
+    .type {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid currentColor;
+      background: rgba(255,255,255,0.02);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      margin-top: 1px;
+    }
+
+    .amber { color: var(--amber); background: var(--amber-bg); }
+    .blue { color: var(--blue); background: var(--blue-bg); }
+    .green { color: var(--green); background: var(--green-bg); }
+    .gray { color: var(--gray); background: var(--gray-bg); }
+
+    .row-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--soft);
+      margin-bottom: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    .row-title {
+      font-size: 17px;
+      line-height: 1.35;
+      font-weight: 600;
+      margin-bottom: 9px;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      border-radius: 9px;
+      padding: 7px 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.02);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pill-btn.amber { color: var(--amber); border-color: rgba(240, 191, 80, 0.18); background: var(--amber-bg); }
+    .pill-btn.blue { color: var(--blue); border-color: rgba(108, 169, 255, 0.18); background: var(--blue-bg); }
+    .pill-btn.green { color: var(--green); border-color: rgba(90, 214, 137, 0.18); background: var(--green-bg); }
+
+    .row-time {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--soft);
+      font-size: 11px;
+      padding-top: 2px;
+    }
+
+    .window {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      overflow: hidden;
+      box-shadow: var(--window-shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .titlebar {
+      height: 34px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--soft);
+    }
+
+    .traffic {
+      position: absolute;
+      left: 14px;
+      display: flex;
+      gap: 7px;
+    }
+
+    .traffic i {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: block;
+    }
+
+    .traffic i:nth-child(1) { background: #ff5f57; }
+    .traffic i:nth-child(2) { background: #febc2e; }
+    .traffic i:nth-child(3) { background: #28c840; }
+
+    .window-body {
+      display: grid;
+      grid-template-columns: 216px minmax(0, 1fr);
+      min-height: 560px;
+    }
+
+    .sidebar {
+      background: var(--panel-2);
+      border-right: 1px solid var(--line);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sidebar-head {
+      padding: 0 10px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .sidebar-head strong {
+      font-size: 23px;
+      font-weight: 600;
+    }
+
+    .sidebar-head span {
+      color: var(--soft);
+      font-size: 13px;
+    }
+
+    .group {
+      display: grid;
+      gap: 6px;
+    }
+
+    .group-label {
+      padding: 0 10px 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--soft);
+    }
+
+    .nav-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .nav-row.active {
+      color: var(--text);
+      background: rgba(255,255,255,0.04);
+      font-weight: 600;
+    }
+
+    .nav-row b {
+      margin-left: auto;
+      min-width: 24px;
+      text-align: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: inherit;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      padding: 14px 10px 0;
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .sidebar-foot small {
+      color: var(--soft);
+      font-size: 12px;
+    }
+
+    .ledger {
+      background: linear-gradient(180deg, rgba(255,255,255,0.012), rgba(255,255,255,0));
+    }
+
+    .ledger-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 18px;
+      padding: 24px 28px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .ledger-head h2 {
+      margin: 0;
+      font-size: 33px;
+      font-family: "Syne", sans-serif;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+    }
+
+    .ledger-head p {
+      margin: 8px 0 0;
+      color: var(--soft);
+      font-size: 14px;
+    }
+
+    .count {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: var(--soft);
+      white-space: nowrap;
+    }
+
+    .ledger-row {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr) 64px 92px;
+      gap: 14px;
+      align-items: center;
+      padding: 17px 28px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .ledger-row:last-child {
+      border-bottom: 0;
+    }
+
+    .ledger-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ledger-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--soft);
+    }
+
+    .time {
+      text-align: right;
+      color: var(--soft);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+    }
+
+    .state {
+      justify-self: end;
+      border-radius: 999px;
+      padding: 6px 10px;
+      border: 1px solid currentColor;
+      font-size: 11px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    .state.green { color: var(--green); background: var(--green-bg); }
+    .state.blue { color: var(--blue); background: var(--blue-bg); }
+    .state.gray { color: var(--gray); background: var(--gray-bg); }
+
+    .phones {
+      display: grid;
+      grid-template-columns: 1.15fr 0.92fr 0.92fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .phone-card {
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: linear-gradient(180deg, #101315, #0b0d0f);
+      padding: 14px;
+      box-shadow: var(--window-shadow);
+    }
+
+    .phone-shell {
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--panel-4);
+    }
+
+    .notch {
+      width: 124px;
+      height: 21px;
+      margin: 0 auto;
+      border-radius: 0 0 16px 16px;
+      background: #050607;
+    }
+
+    .phone-screen {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .phone-status {
+      display: flex;
+      justify-content: space-between;
+      color: var(--soft);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+    }
+
+    .phone-header {
+      display: grid;
+      gap: 6px;
+    }
+
+    .phone-header h3 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .phone-header p,
+    .subtle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .block {
+      border: 1px solid rgba(255,255,255,0.05);
+      background: var(--panel-3);
+      border-radius: 13px;
+      padding: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .block-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .block strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 2px;
+      font-weight: 600;
+    }
+
+    .mini-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .mini-pill.green {
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: rgba(90, 214, 137, 0.18);
+    }
+
+    .dropzone {
+      border: 1px dashed rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 18px 14px;
+      text-align: center;
+      display: grid;
+      gap: 7px;
+      background: rgba(255,255,255,0.015);
+      color: var(--muted);
+    }
+
+    .dropzone strong {
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .transfer {
+      border-radius: 14px;
+      padding: 12px;
+      background: var(--green-bg);
+      border: 1px solid rgba(90, 214, 137, 0.16);
+      display: grid;
+      gap: 10px;
+    }
+
+    .progress {
+      height: 7px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .progress span {
+      display: block;
+      height: 100%;
+      width: 72%;
+      background: linear-gradient(90deg, #59dd90, #8bffb7);
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 6px;
+      color: var(--soft);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      line-height: 1.7;
+      letter-spacing: 0.03em;
+    }
+
+    @media (max-width: 1260px) {
+      .hero,
+      .phones,
+      .principles {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 860px) {
+      body {
+        padding: 18px 14px 36px;
+      }
+
+      .header,
+      .footer {
+        display: grid;
+      }
+
+      .window-body {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .ledger-row {
+        grid-template-columns: 42px minmax(0, 1fr);
+      }
+
+      .time,
+      .state {
+        justify-self: start;
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <div class="eyebrow">Converged Product Specimen / Project Rule Packet</div>
+        <h1>在边缘完成动作，在窗口保留证据，在手机保持克制。</h1>
+      </div>
+      <div class="header-note">
+        这版不是方向讨论板，而是基于当前项目规则包收敛出来的产品标本。主次 surface、密度和组件语义都应该在这里直接看得出来。
+      </div>
+    </header>
+
+    <section class="principles">
+      <article class="principle">
+        <span>Primary Surface</span>
+        <strong>Mac 菜单栏处理此刻</strong>
+        <p>验证码、链接、文件接力，优先在边缘完成，而不是把用户推入完整窗口。</p>
+      </article>
+      <article class="principle">
+        <span>Review Surface</span>
+        <strong>Mac 窗口保存今天</strong>
+        <p>窗口承接历史、过滤、文件证据和系统判断，它是账本，不是主战场。</p>
+      </article>
+      <article class="principle">
+        <span>Support Surface</span>
+        <strong>Android 只做发送与确认</strong>
+        <p>手机负责配对、接力状态、文件投递和必要恢复，不做对称控制中心。</p>
+      </article>
+    </section>
+
+    <section class="hero">
+      <div>
+        <div class="surface-title">
+          <strong>Mac 菜单栏</strong>
+          <span>Primary Action Surface</span>
+        </div>
+
+        <div class="menu-stage">
+          <div class="menu-bar">
+            <div class="menu-side"><span>17:21</span><span>OCE-AN10</span></div>
+            <div class="menu-chip"><span>Notify</span><b>3</b></div>
+            <div class="menu-side"><span>同一 Wi-Fi</span><span>Ready</span></div>
+          </div>
+
+          <article class="menu-panel">
+            <div class="menu-panel-head">
+              <div class="menu-live"><span class="live-dot"></span><span>接收中</span></div>
+              <div>Pixel 8 · 14 今日事件</div>
+            </div>
+
+            <div class="menu-list">
+              <div class="menu-row">
+                <div class="type amber">#</div>
+                <div>
+                  <div class="row-meta">支付宝 · 短信</div>
+                  <div class="row-title">验证码 847291</div>
+                  <div class="row-actions">
+                    <div class="pill-btn amber">复制</div>
+                    <div class="pill-btn">忽略</div>
+                  </div>
+                </div>
+                <div class="row-time">17:21</div>
+              </div>
+
+              <div class="menu-row">
+                <div class="type blue">↗</div>
+                <div>
+                  <div class="row-meta">Chrome · 分享</div>
+                  <div class="row-title">linear.app/changelog/2026</div>
+                  <div class="row-actions">
+                    <div class="pill-btn blue">在 Mac 打开</div>
+                    <div class="pill-btn">忽略</div>
+                  </div>
+                </div>
+                <div class="row-time">17:18</div>
+              </div>
+
+              <div class="menu-row">
+                <div class="type green">F</div>
+                <div>
+                  <div class="row-meta">文件 · 分享</div>
+                  <div class="row-title">设计稿-v3.fig <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--soft)">12 MB</span></div>
+                  <div class="row-actions">
+                    <div class="pill-btn green">保存到桌面</div>
+                    <div class="pill-btn">更多</div>
+                  </div>
+                </div>
+                <div class="row-time">17:05</div>
+              </div>
+
+              <div class="menu-row">
+                <div class="type gray">◎</div>
+                <div>
+                  <div class="row-meta">系统 · 当前安静</div>
+                  <div class="row-title">其余事件已进入记录，不再打断你</div>
+                </div>
+                <div class="row-time">now</div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div>
+        <div class="surface-title">
+          <strong>Mac 主窗口</strong>
+          <span>Secondary Review Surface</span>
+        </div>
+
+        <article class="window">
+          <div class="titlebar">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            Android Mac Notify
+          </div>
+
+          <div class="window-body">
+            <aside class="sidebar">
+              <div class="sidebar-head">
+                <strong>接力记录</strong>
+                <span>OCE-AN10 可用 · 最近同步 18 秒前</span>
+              </div>
+
+              <div class="group">
+                <div class="group-label">动作</div>
+                <div class="nav-row active"><span>今日历史</span><b>14</b></div>
+                <div class="nav-row"><span>验证码</span><b>5</b></div>
+                <div class="nav-row"><span>链接</span><b>6</b></div>
+                <div class="nav-row"><span>文件</span><b>3</b></div>
+              </div>
+
+              <div class="group">
+                <div class="group-label">系统</div>
+                <div class="nav-row"><span>连接状态</span></div>
+                <div class="nav-row"><span>接力规则</span></div>
+                <div class="nav-row"><span>诊断</span></div>
+              </div>
+
+              <div class="sidebar-foot">
+                <div>Pixel 8 Pro</div>
+                <small>192.168.1.42 · 信任已建立</small>
+              </div>
+            </aside>
+
+            <section class="ledger">
+              <div class="ledger-head">
+                <div>
+                  <h2>今日历史</h2>
+                  <p>只负责回看、核查、过滤和证明，不抢 menu bar 的实时动作。</p>
+                </div>
+                <div class="count">14 条事件 · 9 已处理 · 2 已过滤</div>
+              </div>
+
+              <div class="ledger-row">
+                <div class="type amber">#</div>
+                <div>
+                  <div class="ledger-title">验证码 847291</div>
+                  <div class="ledger-sub">支付宝 · 短信</div>
+                </div>
+                <div class="time">17:21</div>
+                <div class="state green">已复制</div>
+              </div>
+
+              <div class="ledger-row">
+                <div class="type blue">↗</div>
+                <div>
+                  <div class="ledger-title">linear.app/changelog/2026</div>
+                  <div class="ledger-sub">Chrome · 分享</div>
+                </div>
+                <div class="time">17:18</div>
+                <div class="state blue">已打开</div>
+              </div>
+
+              <div class="ledger-row">
+                <div class="type green">F</div>
+                <div>
+                  <div class="ledger-title">设计稿-v3.fig</div>
+                  <div class="ledger-sub">文件 · 分享 · 12 MB</div>
+                </div>
+                <div class="time">17:05</div>
+                <div class="state green">已保存</div>
+              </div>
+
+              <div class="ledger-row">
+                <div class="type gray">–</div>
+                <div>
+                  <div class="ledger-title" style="color:var(--muted)">美团外卖已取消</div>
+                  <div class="ledger-sub">美团 · 通知（已过滤）</div>
+                </div>
+                <div class="time">14:12</div>
+                <div class="state gray">已过滤</div>
+              </div>
+
+              <div class="ledger-row">
+                <div class="type gray" style="color:var(--danger);background:rgba(238,127,118,0.10)">!</div>
+                <div>
+                  <div class="ledger-title">文件投递失败后已重试</div>
+                  <div class="ledger-sub">设计资源包.zip · 网络抖动恢复</div>
+                </div>
+                <div class="time">11:36</div>
+                <div class="state green">已恢复</div>
+              </div>
+            </section>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <div class="surface-title">
+        <strong>Android 端</strong>
+        <span>Support Surfaces</span>
+      </div>
+
+      <div class="phones">
+        <article class="phone-card">
+          <div class="phone-shell">
+            <div class="notch"></div>
+            <div class="phone-screen">
+              <div class="phone-status"><span>17:21</span><span>Wi-Fi · 79%</span></div>
+              <div class="phone-header">
+                <h3>接力中</h3>
+                <p>手机只确认链路是否活着，以及刚刚交给 Mac 的动作有没有接住。</p>
+              </div>
+
+              <div class="stack">
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type green">●</div>
+                    <div>
+                      <strong>OCE-AN10 可用</strong>
+                      <div class="subtle">最近同步 18 秒前</div>
+                    </div>
+                  </div>
+                  <div class="mini-pill green">正常</div>
+                </div>
+
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type amber">#</div>
+                    <div>
+                      <strong>验证码 847291</strong>
+                      <div class="subtle">已交给 Mac 复制动作</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type blue">↗</div>
+                    <div>
+                      <strong>链接已接力</strong>
+                      <div class="subtle">linear.app · 正在 Mac 打开</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type gray">+</div>
+                    <div>
+                      <strong>权限与可靠性</strong>
+                      <div class="subtle">通知访问已开启 · 电池优化已放行</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="phone-card">
+          <div class="phone-shell">
+            <div class="notch"></div>
+            <div class="phone-screen">
+              <div class="phone-status"><span>17:05</span><span>Wi-Fi · 78%</span></div>
+              <div class="phone-header">
+                <h3>发送到 Mac</h3>
+                <p>文件投递是主动能力，不扩成完整文件管理器。</p>
+              </div>
+
+              <div class="dropzone">
+                <strong>点击选择文件</strong>
+                <span>或从系统分享入口交给 Mac</span>
+              </div>
+
+              <div class="transfer">
+                <div>
+                  <strong style="display:block;font-size:14px;margin-bottom:4px">设计稿-v3.fig</strong>
+                  <div class="subtle">12 MB · 传输中</div>
+                </div>
+                <div class="progress"><span></span></div>
+                <div class="subtle">72% · 约 2 秒</div>
+              </div>
+
+              <div class="block">
+                <div class="block-main">
+                  <div class="type green">↓</div>
+                  <div>
+                    <strong>Mac 回传文件</strong>
+                    <div class="subtle">有 2 个待接收文件</div>
+                  </div>
+                </div>
+                <div class="mini-pill">接收全部</div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="phone-card">
+          <div class="phone-shell">
+            <div class="notch"></div>
+            <div class="phone-screen">
+              <div class="phone-status"><span>09:41</span><span>5G · 82%</span></div>
+              <div class="phone-header">
+                <h3>设备与恢复</h3>
+                <p>低频 surface 只负责配对、忘记设备和必要恢复，不抢主叙事。</p>
+              </div>
+
+              <div class="stack">
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type green">M</div>
+                    <div>
+                      <strong>MacBook Pro</strong>
+                      <div class="subtle">192.168.1.42 · 已配对</div>
+                    </div>
+                  </div>
+                  <div class="mini-pill green">信任中</div>
+                </div>
+
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type gray">M</div>
+                    <div>
+                      <strong>Mac mini</strong>
+                      <div class="subtle">192.168.1.55 · 未选择</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="block">
+                  <div class="block-main">
+                    <div class="type gray">!</div>
+                    <div>
+                      <strong>可靠性</strong>
+                      <div class="subtle">通知权限正常 · 电池优化例外已开启</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div>artifact = converged product specimen</div>
+      <div>keywords = quiet / semantic / ready / ledger / support / exact</div>
+      <div>anti-keywords = dashboard shell / mirrored control center / decorative dark SaaS</div>
+    </footer>
+  </main>
+</body>
+</html>

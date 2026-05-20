@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android Mac Notify — Mac Settings Surface V1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #060606;
+  --s1: #101010;
+  --s2: #171717;
+  --s3: #1f1f1f;
+  --s4: #282828;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.11);
+  --t1: #f1eee8;
+  --t2: #a09b94;
+  --t3: #68625d;
+  --green: #4ade80;
+  --green-dim: rgba(74,222,128,0.12);
+  --green-border: rgba(74,222,128,0.20);
+  --blue: #60a5fa;
+  --blue-dim: rgba(96,165,250,0.12);
+  --blue-border: rgba(96,165,250,0.18);
+  --red: #f87171;
+  --red-dim: rgba(248,113,113,0.10);
+  --red-border: rgba(248,113,113,0.18);
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Syne', sans-serif;
+  --shadow: 0 26px 84px rgba(0,0,0,0.56);
+}
+
+html { background: #050505; }
+
+body {
+  min-height: 100vh;
+  padding: 2.8rem 2rem 4rem;
+  color: var(--t1);
+  font-family: var(--sans);
+  background:
+    radial-gradient(circle at 14% 0%, rgba(96,165,250,0.05), transparent 22%),
+    radial-gradient(circle at 86% 0%, rgba(74,222,128,0.04), transparent 18%),
+    linear-gradient(rgba(255,255,255,0.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.014) 1px, transparent 1px),
+    var(--bg);
+  background-size: auto, auto, 28px 28px, 28px 28px;
+}
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 1.3rem;
+  border-bottom: 1px solid var(--border2);
+  margin-bottom: 2.4rem;
+}
+
+h1 {
+  font-size: clamp(34px, 6vw, 62px);
+  line-height: 0.94;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+
+.hero-note {
+  max-width: 300px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--t3);
+}
+
+.window {
+  background: var(--s1);
+  border: 1px solid var(--border2);
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--s2);
+  border-bottom: 1px solid var(--border);
+}
+
+.dots { display: flex; gap: 6px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; }
+.dot.r { background: #ff5f57; }
+.dot.y { background: #febc2e; }
+.dot.g { background: #28c840; }
+
+.wintitle {
+  margin: 0 auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--t3);
+  letter-spacing: 0.06em;
+}
+
+.body {
+  display: flex;
+  min-height: 720px;
+}
+
+.sidebar {
+  width: 174px;
+  background: var(--s2);
+  border-right: 1px solid var(--border);
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-label {
+  padding: 0 12px;
+  margin-bottom: 4px;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--t3);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sidebar-group { margin-bottom: 16px; }
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  color: var(--t2);
+  font-size: 11.5px;
+}
+
+.sidebar-item.active {
+  color: var(--t1);
+  border-left-color: var(--t1);
+}
+
+.sidebar-item .badge {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 16px;
+  color: var(--t3);
+  background: var(--s4);
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.device-name {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--t1);
+}
+
+.device-sub {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  line-height: 1.6;
+  color: var(--t3);
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.content-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.content-head h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.content-sub {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--t3);
+}
+
+.content-meta {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--t3);
+  text-align: right;
+}
+
+.rows { display: block; }
+
+.section {
+  border-bottom: 1px solid var(--border);
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px 12px;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section-note {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--t3);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+}
+
+.row:first-of-type { border-top: 0; }
+
+.row-main {
+  min-width: 0;
+}
+
+.row-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.row-help {
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.65;
+  color: var(--t3);
+}
+
+.row-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.value-text {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--t2);
+}
+
+.pill {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+  border: 1px solid var(--border);
+  color: var(--t2);
+  background: transparent;
+}
+
+.pill.green {
+  color: var(--green);
+  border-color: var(--green-border);
+  background: var(--green-dim);
+}
+
+.pill.blue {
+  color: var(--blue);
+  border-color: var(--blue-border);
+  background: var(--blue-dim);
+}
+
+.pill.red {
+  color: var(--red);
+  border-color: var(--red-border);
+  background: var(--red-dim);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--t1);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn.primary {
+  background: var(--green);
+  border-color: rgba(74,222,128,0.3);
+  color: #081108;
+}
+
+.btn.ghost {
+  color: var(--t2);
+}
+
+.btn.danger {
+  color: var(--red);
+  border-color: var(--red-border);
+  background: var(--red-dim);
+}
+
+.footer-note {
+  padding: 14px 24px 18px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--t3);
+}
+
+@media (max-width: 980px) {
+  body { padding: 1.4rem 1rem 2rem; }
+  .hero { flex-direction: column; align-items: flex-start; }
+  .body { flex-direction: column; }
+  .sidebar { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="eyebrow">Mac Settings Surface</div>
+    <div class="hero">
+      <div>
+        <h1>设置</h1>
+      </div>
+      <div class="hero-note">
+        Settings 只承载稳定偏好，不承载实时接力事件。配对请求、待处理动作和即时 triage 继续留在 menu bar 与主窗口。
+      </div>
+    </div>
+
+    <div class="window">
+      <div class="titlebar">
+        <div class="dots">
+          <span class="dot r"></span>
+          <span class="dot y"></span>
+          <span class="dot g"></span>
+        </div>
+        <div class="wintitle">ANDROID MAC NOTIFY — SETTINGS</div>
+      </div>
+
+      <div class="body" style="display:block; min-height:0;">
+        <main class="content">
+          <div class="content-head">
+            <div>
+              <h2>稳定偏好</h2>
+              <div class="content-sub">只保留低频、持久、不会改变主结构的配置。</div>
+            </div>
+            <div class="content-meta">2 组配置<br>无实时事件</div>
+          </div>
+
+          <div class="rows">
+            <section class="section">
+              <div class="section-head">
+                <div class="section-title">历史与隐私</div>
+                <div class="section-note">RETENTION / CLEANUP</div>
+              </div>
+
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-label">历史保留策略</div>
+                  <div class="row-help">只保留可回看的接力事件；临时动作不进入长期历史。</div>
+                </div>
+                <div class="row-value">
+                  <span class="value-text">100 条 / 24 小时</span>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-label">临时动作保留</div>
+                  <div class="row-help">验证码复制、短时链接动作等临时记录只做短保留，用于回看最近上下文。</div>
+                </div>
+                <div class="row-value">
+                  <span class="value-text">10 分钟</span>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-label">清空历史</div>
+                  <div class="row-help">清空主窗口里的历史账本，不影响当前配对状态与服务配置。</div>
+                </div>
+                <div class="row-value actions">
+                  <a class="btn ghost" href="#" style="color:#f87171; border-color: rgba(248,113,113,0.18);">清空通知历史</a>
+                </div>
+              </div>
+            </section>
+
+            <section class="section">
+              <div class="section-head">
+                <div class="section-title">高级</div>
+                <div class="section-note">SERVICE / PAIRING</div>
+              </div>
+
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-label">接力服务</div>
+                  <div class="row-help">高级组只保留服务级配置与故障恢复入口，不承载实时 triage，也不重复主窗口里的运行状态。</div>
+                </div>
+                <div class="row-value">
+                  <span class="pill green">运行中</span>
+                  <span class="value-text">192.168.1.42:8765</span>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-label">服务动作</div>
+                  <div class="row-help">Host / Port 只在网络环境变化或端口冲突时才进入编辑。日常更多是低频恢复，不是持续查看。</div>
+                </div>
+                <div class="row-value actions">
+                  <a class="btn ghost" href="#">编辑 Host / Port</a>
+                  <a class="btn ghost" href="#">暂停接力</a>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-label">配对与重置</div>
+                  <div class="row-help">这里只放持久配置与破坏性恢复动作；待批准的配对请求不在设置窗口处理。</div>
+                </div>
+                <div class="row-value actions">
+                  <span class="pill blue">QR / Token 可复制</span>
+                  <a class="btn danger" href="#">重置配对状态</a>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

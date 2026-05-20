@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android Mac Notify</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0a0a0a;
+  --s1:#111111;
+  --s2:#181818;
+  --s3:#202020;
+  --s4:#2a2a2a;
+  --border:rgba(255,255,255,.06);
+  --border2:rgba(255,255,255,.11);
+  --border3:rgba(255,255,255,.18);
+  --t1:#f0ede8;
+  --t2:#9a9690;
+  --t3:#5a5652;
+  --t4:#363330;
+  --green:#4ade80;
+  --green-dim:rgba(74,222,128,.12);
+  --green-border:rgba(74,222,128,.22);
+  --amber:#fbbf24;
+  --amber-dim:rgba(251,191,36,.1);
+  --amber-border:rgba(251,191,36,.18);
+  --blue:#60a5fa;
+  --blue-dim:rgba(96,165,250,.1);
+  --blue-border:rgba(96,165,250,.18);
+  --red:#f87171;
+  --red-dim:rgba(248,113,113,.1);
+  --red-border:rgba(248,113,113,.18);
+  --mono:'JetBrains Mono',monospace;
+  --sans:'Syne',sans-serif;
+}
+
+html{background:#050505}
+body{
+  min-height:100vh;
+  padding:3rem 2rem 5rem;
+  font-family:var(--sans);
+  color:var(--t1);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(96,165,250,.04), transparent 24%),
+    radial-gradient(circle at 88% 0%, rgba(74,222,128,.04), transparent 20%),
+    linear-gradient(rgba(255,255,255,.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.014) 1px, transparent 1px),
+    var(--bg);
+  background-size:auto,auto,28px 28px,28px 28px;
+}
+
+.page{max-width:1120px;margin:0 auto}
+
+.phone-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:28px;
+  align-items:start;
+}
+
+.phone-shell{
+  background:#0f0f0f;
+  border:1.5px solid var(--border2);
+  border-radius:36px;
+  overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.phone-notch{
+  padding:10px 16px 0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.phone-time{
+  font-family:var(--mono);
+  font-size:11px;
+  color:var(--t1);
+  font-weight:500;
+}
+.phone-icons{
+  display:flex;
+  gap:6px;
+  align-items:center;
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--t2);
+}
+.phone-pill{
+  width:80px;
+  height:8px;
+  border-radius:10px;
+  background:#000;
+  margin:0 auto 8px;
+}
+.phone-screen{
+  background:var(--bg);
+  min-height:440px;
+}
+.screen-header{
+  padding:14px 16px 10px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.screen-title{
+  font-size:15px;
+  font-weight:600;
+  color:var(--t1);
+}
+.screen-sub{
+  margin-top:1px;
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--t3);
+}
+.back-btn{
+  color:var(--t3);
+  font-size:16px;
+  line-height:1;
+}
+
+.pair-hero{
+  padding:30px 20px 24px;
+  text-align:center;
+  border-bottom:1px solid var(--border);
+}
+.pair-icon{
+  width:52px;
+  height:52px;
+  background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:14px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0 auto 14px;
+  font-size:20px;
+  color:var(--t2);
+}
+.pair-title{
+  font-size:16px;
+  font-weight:600;
+  color:var(--t1);
+  margin-bottom:4px;
+}
+.pair-desc{
+  font-size:12px;
+  line-height:1.6;
+  color:var(--t3);
+}
+
+.pair-device-list{padding:12px 16px}
+.pair-list-label,.run-section-label{
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--t4);
+  margin-bottom:8px;
+}
+.pair-device-item{
+  background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:8px;
+  padding:10px 12px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:6px;
+}
+.pair-device-item.selected{
+  border-color:rgba(74,222,128,.38);
+  background:var(--green-dim);
+}
+.pair-device-icon{
+  width:32px;height:32px;
+  border-radius:8px;
+  background:var(--s3);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--t2);
+  font-size:14px;
+  flex-shrink:0;
+}
+.pair-device-name{
+  font-size:13px;
+  color:var(--t1);
+  font-weight:500;
+}
+.pair-device-ip{
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--t3);
+}
+.pair-device-badge{
+  margin-left:auto;
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--green);
+  background:var(--green-dim);
+  border:1px solid var(--green-border);
+  border-radius:10px;
+  padding:2px 7px;
+}
+.pair-btn-wrap{padding:12px 16px 20px}
+
+.btn{
+  width:100%;
+  border-radius:10px;
+  padding:13px;
+  font-family:var(--sans);
+  font-size:14px;
+  cursor:pointer;
+  transition:filter .15s;
+}
+.btn:hover{filter:brightness(.94)}
+.btn.primary{
+  background:var(--t1);
+  color:#000;
+  border:none;
+  font-weight:600;
+}
+.btn.secondary{
+  margin-top:6px;
+  background:transparent;
+  color:var(--t2);
+  border:1px solid var(--border2);
+}
+
+.run-stats{
+  padding:14px 16px;
+  border-bottom:1px solid var(--border);
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+}
+.run-stat{text-align:center;padding:4px 0}
+.run-stat+.run-stat{border-left:1px solid var(--border)}
+.run-stat-val{
+  font-family:var(--mono);
+  font-size:17px;
+  color:var(--t1);
+}
+.run-stat-key{
+  margin-top:2px;
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--t4);
+}
+.home-top{
+  width:100%;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.home-settings-btn{
+  width:34px;height:34px;
+  border-radius:12px;
+  border:1px solid var(--border2);
+  background:var(--s2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--t2);
+  font-size:15px;
+  flex-shrink:0;
+}
+.connection-panel{
+  margin:12px 16px 10px;
+  padding:18px 16px 16px;
+  border:1px solid var(--border2);
+  border-radius:12px;
+  background:var(--s2);
+  overflow:hidden;
+}
+.connection-visual{
+  height:68px;
+  display:grid;
+  grid-template-columns:42px 1fr 42px;
+  align-items:center;
+  gap:10px;
+}
+.connection-node{
+  width:42px;height:42px;
+  border-radius:14px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:var(--mono);
+  font-size:13px;
+  border:1px solid var(--border3);
+  background:var(--s3);
+  color:var(--t2);
+}
+.connection-node.active{
+  color:var(--green);
+  background:var(--green-dim);
+  border-color:var(--green-border);
+  box-shadow:0 0 24px rgba(74,222,128,.08);
+}
+.connection-line{
+  position:relative;
+  height:2px;
+  background:var(--s4);
+  border-radius:999px;
+  overflow:hidden;
+}
+.connection-line span{
+  position:absolute;
+  inset:0 auto 0 0;
+  width:42%;
+  background:linear-gradient(90deg, transparent, var(--green), transparent);
+  animation:relayPulse 1.8s ease-in-out infinite;
+}
+@keyframes relayPulse{
+  0%{transform:translateX(-110%)}
+  100%{transform:translateX(260%)}
+}
+.connection-title{
+  margin-top:8px;
+  font-size:18px;
+  font-weight:600;
+  color:var(--t1);
+}
+.connection-sub{
+  margin-top:5px;
+  font-family:var(--mono);
+  font-size:10px;
+  line-height:1.6;
+  color:var(--t3);
+}
+.connection-actions{
+  margin-top:14px;
+  display:flex;
+  gap:8px;
+}
+.connection-actions .action-btn{
+  flex:1;
+}
+.run-permission{
+  margin:10px 16px;
+  background:var(--amber-dim);
+  border:1px solid rgba(251,191,36,.2);
+  border-radius:8px;
+  padding:10px 12px;
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+}
+.run-perm-icon{
+  color:var(--amber);
+  font-size:13px;
+  flex-shrink:0;
+}
+.run-perm-text{
+  font-size:11px;
+  color:var(--amber);
+  line-height:1.5;
+}
+.run-perm-action{
+  margin-top:4px;
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--amber);
+  text-decoration:underline;
+}
+
+.run-item{
+  padding:10px 16px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.run-item-dot{
+  width:6px;height:6px;border-radius:50%;flex-shrink:0;
+}
+.run-item-text{
+  font-size:12px;
+  color:var(--t1);
+  flex:1;
+}
+.run-item-sub{
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--t3);
+}
+.run-item-time{
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--t4);
+}
+
+.file-drop{
+  margin:14px 16px;
+  background:var(--s2);
+  border:1px dashed var(--border2);
+  border-radius:10px;
+  padding:20px;
+  text-align:center;
+}
+.file-drop-icon{color:var(--t3);font-size:20px;margin-bottom:8px}
+.file-drop-text{font-size:18px;font-weight:600;color:var(--t1)}
+.file-drop-sub{
+  margin-top:5px;
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--t3);
+}
+.file-segment{
+  margin:12px 16px 6px;
+  padding:4px;
+  background:var(--s1);
+  border:1px solid var(--border);
+  border-radius:999px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:4px;
+}
+.file-segment-btn{
+  text-align:center;
+  border-radius:999px;
+  padding:10px 0;
+  font-family:var(--mono);
+  font-size:10px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--t3);
+}
+.file-segment-btn.active{
+  background:var(--t1);
+  color:#000;
+}
+.file-note{
+  margin:0 16px 4px;
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--t4);
+}
+.file-transfer{
+  margin:0 16px 8px;
+  background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:8px;
+  padding:10px 12px;
+}
+.file-transfer-header{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:8px;
+}
+.file-icon{font-size:16px}
+.file-name{
+  font-size:12px;
+  color:var(--t1);
+  flex:1;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.file-size{
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--t3);
+}
+.file-progress-track{
+  height:2px;
+  background:var(--s4);
+  border-radius:2px;
+  overflow:hidden;
+}
+.file-progress-fill{
+  width:68%;
+  height:100%;
+  background:var(--green);
+}
+.file-progress-label{
+  display:flex;
+  justify-content:space-between;
+  margin-top:5px;
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--t3);
+}
+.attention-file{
+  margin:0 16px 8px;
+  background:linear-gradient(90deg,var(--red-dim),rgba(248,113,113,.035));
+  border:1px solid var(--red-border);
+  border-radius:10px;
+  padding:10px 12px;
+}
+.attention-file-main{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+}
+.attention-dot{
+  width:7px;
+  height:7px;
+  border-radius:999px;
+  background:var(--red);
+  margin-top:5px;
+  flex-shrink:0;
+}
+.attention-content{
+  flex:1;
+  min-width:0;
+}
+.attention-title{
+  font-size:12px;
+  font-weight:600;
+  color:var(--t1);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.attention-sub{
+  margin-top:3px;
+  font-family:var(--mono);
+  font-size:9px;
+  line-height:1.5;
+  color:var(--t3);
+}
+.attention-actions{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  padding-left:17px;
+}
+.attention-action{
+  border-radius:999px;
+  border:1px solid var(--border2);
+  background:transparent;
+  color:var(--t2);
+  font-family:var(--mono);
+  font-size:9px;
+  padding:5px 10px;
+}
+.attention-action.primary{
+  color:var(--red);
+  border-color:var(--red-border);
+  background:rgba(248,113,113,.08);
+}
+.receive-panel{
+  margin:14px 16px 10px;
+  background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  overflow:hidden;
+}
+.receive-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 14px;
+  border-bottom:1px solid var(--border);
+}
+.receive-toolbar-title{
+  font-size:12px;
+  color:var(--t1);
+  font-weight:600;
+}
+.receive-toolbar-sub{
+  margin-top:3px;
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--t4);
+}
+.receive-toolbar-action{
+  font-family:var(--mono);
+  font-size:10px;
+  color:var(--green);
+}
+.receive-file{
+  padding:12px 14px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  border-bottom:1px solid var(--border);
+}
+.receive-file:last-child{border-bottom:none}
+.receive-file-icon{
+  width:30px;height:30px;
+  border-radius:8px;
+  background:var(--s3);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:var(--t2);
+  font-size:14px;
+  flex-shrink:0;
+}
+.receive-file-title{
+  font-size:12px;
+  color:var(--t1);
+}
+.receive-file-sub{
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--t3);
+}
+.receive-file-action{
+  margin-left:auto;
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--green);
+  background:var(--green-dim);
+  border:1px solid var(--green-border);
+  border-radius:999px;
+  padding:3px 8px;
+}
+.receive-empty{
+  margin:14px 16px 0;
+  background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:14px;
+}
+.receive-empty-title{
+  font-size:12px;
+  color:var(--t1);
+}
+.receive-empty-sub{
+  margin-top:4px;
+  font-family:var(--mono);
+  font-size:9px;
+  color:var(--t4);
+  line-height:1.6;
+}
+
+.device-panel,.reliability-panel{
+  padding:12px 16px 18px;
+}
+.card{
+  background:var(--s2);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:12px;
+  margin-bottom:10px;
+}
+.card-title{
+  font-size:13px;
+  font-weight:600;
+  color:var(--t1);
+}
+.card-sub{
+  margin-top:4px;
+  font-size:11px;
+  line-height:1.5;
+  color:var(--t3);
+}
+.status-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:10px;
+}
+.status-chip{
+  font-family:var(--mono);
+  font-size:9px;
+  border-radius:999px;
+  padding:3px 8px;
+  border:1px solid var(--border2);
+  color:var(--t2);
+}
+.status-chip.green{color:var(--green);background:var(--green-dim);border-color:var(--green-border)}
+.status-chip.blue{color:var(--blue);background:var(--blue-dim);border-color:var(--blue-border)}
+.status-chip.amber{color:var(--amber);background:var(--amber-dim);border-color:var(--amber-border)}
+.status-chip.red{color:var(--red);background:var(--red-dim);border-color:var(--red-border)}
+
+.action-row{
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  flex-wrap:wrap;
+}
+.action-btn{
+  border-radius:10px;
+  padding:10px 12px;
+  border:1px solid var(--border2);
+  background:transparent;
+  color:var(--t1);
+  font-size:12px;
+  font-family:var(--sans);
+}
+.action-btn.primary{
+  background:var(--t1);
+  color:#000;
+  border:none;
+  font-weight:600;
+}
+.action-btn.danger{
+  color:var(--red);
+  border-color:var(--red-border);
+  background:var(--red-dim);
+}
+
+.manual-grid{
+  display:grid;
+  grid-template-columns:1fr 88px;
+  gap:8px;
+  margin-top:10px;
+}
+.field{
+  border-radius:10px;
+  border:1px solid var(--border2);
+  background:var(--s3);
+  padding:11px 12px;
+  font-family:var(--mono);
+  font-size:11px;
+  color:var(--t1);
+}
+
+@media (max-width: 1100px){
+  .phone-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width: 760px){
+  body{padding:1.5rem 1rem 3rem}
+  .phone-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="phone-grid">
+
+        <div>
+          <div class="phone-shell">
+            <div class="phone-notch">
+              <span class="phone-time">09:41</span>
+              <div class="phone-icons"><span>5G</span><span>82%</span></div>
+            </div>
+            <div class="phone-pill"></div>
+            <div class="phone-screen">
+              <div class="screen-header">
+                <div>
+                  <div class="screen-title">选择 Mac</div>
+                  <div class="screen-sub">在同一网络中发现</div>
+                </div>
+              </div>
+              <div class="pair-hero">
+                <div class="pair-icon">M</div>
+                <div class="pair-title">连接到 Mac</div>
+                <div class="pair-desc">首次配对确认</div>
+              </div>
+              <div class="pair-device-list">
+                <div class="pair-list-label">发现的设备</div>
+                <div class="pair-device-item selected">
+                  <div class="pair-device-icon">M</div>
+                  <div>
+                    <div class="pair-device-name">当前 Mac</div>
+                    <div class="pair-device-ip">192.168.1.42</div>
+                  </div>
+                  <div class="pair-device-badge">已配对</div>
+                </div>
+                <div class="pair-device-item">
+                  <div class="pair-device-icon">M</div>
+                  <div>
+                    <div class="pair-device-name">附近 Mac</div>
+                    <div class="pair-device-ip">192.168.1.55</div>
+                  </div>
+                </div>
+              </div>
+              <div class="pair-btn-wrap">
+                <button class="btn primary">连接到当前 Mac</button>
+                <button class="btn secondary">手动输入地址</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="phone-shell">
+            <div class="phone-notch">
+              <span class="phone-time">17:21</span>
+              <div class="phone-icons"><span>Wi‑Fi</span><span>79%</span></div>
+            </div>
+            <div class="phone-pill"></div>
+            <div class="phone-screen">
+              <div class="screen-header">
+                <div class="home-top">
+                  <div>
+                    <div class="screen-title">Android Mac Notify</div>
+                    <div class="screen-sub">接力运行中</div>
+                  </div>
+                  <div class="home-settings-btn">⚙</div>
+                </div>
+              </div>
+              <div class="connection-panel">
+                <div class="connection-visual">
+                  <div class="connection-node active">A</div>
+                  <div class="connection-line"><span></span></div>
+                  <div class="connection-node active">M</div>
+                </div>
+                <div class="connection-title">连接中</div>
+                <div class="connection-sub">通知接力开启</div>
+                <div class="connection-actions">
+                  <button class="action-btn">暂停接力</button>
+                  <button class="action-btn">重新连接</button>
+                </div>
+              </div>
+              <div class="run-stats">
+                <div class="run-stat">
+                  <div class="run-stat-val" style="color:var(--green)">●</div>
+                  <div class="run-stat-key">运行中</div>
+                </div>
+                <div class="run-stat">
+                  <div class="run-stat-val">0</div>
+                  <div class="run-stat-key">今日送达</div>
+                </div>
+                <div class="run-stat">
+                  <div class="run-stat-val">--</div>
+                  <div class="run-stat-key">上次心跳</div>
+                </div>
+              </div>
+              <div class="run-section-label" style="padding:12px 16px 6px;">状态</div>
+              <div class="run-item">
+                <div class="run-item-dot" style="background:var(--green)"></div>
+                <div>
+                  <div class="run-item-text">Mac 在线</div>
+                  <div class="run-item-sub">可接收</div>
+                </div>
+                <div class="run-item-time">现在</div>
+              </div>
+              <div class="run-item">
+                <div class="run-item-dot" style="background:var(--amber)"></div>
+                <div>
+                  <div class="run-item-text">可暂停</div>
+                  <div class="run-item-sub">不清除配对</div>
+                </div>
+                <div class="run-item-time">可恢复</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="phone-shell">
+            <div class="phone-notch">
+              <span class="phone-time">17:05</span>
+              <div class="phone-icons"><span>Wi‑Fi</span><span>78%</span></div>
+            </div>
+            <div class="phone-pill"></div>
+            <div class="phone-screen">
+              <div class="screen-header">
+                <div class="back-btn">‹</div>
+                <div>
+                  <div class="screen-title">文件</div>
+                  <div class="screen-sub">发送到当前 Mac</div>
+                </div>
+              </div>
+              <div class="file-segment">
+                <div class="file-segment-btn active">发送</div>
+                <div class="file-segment-btn">接收</div>
+              </div>
+              <div class="file-drop">
+                <div class="file-drop-icon">⇡</div>
+                <div class="file-drop-text">点击选择文件</div>
+                <div class="file-drop-sub">系统分享也可发送</div>
+              </div>
+              <div class="run-section-label" style="padding:4px 16px 6px;">传输中</div>
+              <div class="file-transfer">
+                <div class="file-transfer-header">
+                  <div class="file-icon">📄</div>
+                  <div class="file-name">设计稿-v3.fig</div>
+                  <div class="file-size">12 MB</div>
+                </div>
+                <div class="file-progress-track">
+                  <div class="file-progress-fill"></div>
+                </div>
+                <div class="file-progress-label">
+                  <span style="color:var(--green)">传输中…</span>
+                  <span>68% · 约 3s</span>
+                </div>
+              </div>
+              <div class="run-section-label" style="padding:10px 16px 6px;">需处理</div>
+              <div class="attention-file">
+                <div class="attention-file-main">
+                  <div class="attention-dot"></div>
+                  <div class="attention-content">
+                    <div class="attention-title">合同扫描件.pdf</div>
+                    <div class="attention-sub">未完成发送</div>
+                  </div>
+                  <div class="status-chip red">失败</div>
+                </div>
+                <div class="attention-actions">
+                  <button class="attention-action primary">重试</button>
+                  <button class="attention-action">移除</button>
+                </div>
+              </div>
+              <div class="run-section-label" style="padding:10px 16px 6px;">最近发送</div>
+              <div class="run-item">
+                <div class="run-item-dot" style="background:var(--green)"></div>
+                <div>
+                  <div class="run-item-text">会议纪要.pdf</div>
+                  <div class="run-item-sub">2.3 MB · 已完成</div>
+                </div>
+                <div class="run-item-time">16:30</div>
+              </div>
+              <div class="run-item">
+                <div class="run-item-dot" style="background:var(--green)"></div>
+                <div>
+                  <div class="run-item-text">截图-230501.png</div>
+                  <div class="run-item-sub">840 KB · 已完成</div>
+                </div>
+                <div class="run-item-time">14:55</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="phone-shell">
+            <div class="phone-notch">
+              <span class="phone-time">17:06</span>
+              <div class="phone-icons"><span>Wi‑Fi</span><span>78%</span></div>
+            </div>
+            <div class="phone-pill"></div>
+            <div class="phone-screen">
+              <div class="screen-header">
+                <div class="back-btn">‹</div>
+                <div>
+                  <div class="screen-title">文件</div>
+                  <div class="screen-sub">待接收 2 项</div>
+                </div>
+              </div>
+              <div class="file-segment">
+                <div class="file-segment-btn">发送</div>
+                <div class="file-segment-btn active">接收</div>
+              </div>
+              <div class="receive-panel">
+                <div class="receive-toolbar">
+                  <div>
+                    <div class="receive-toolbar-title">等待接收</div>
+                    <div class="receive-toolbar-sub">当前 Mac</div>
+                  </div>
+                  <div class="receive-toolbar-action">全部保存</div>
+                </div>
+                <div class="receive-file">
+                  <div class="receive-file-icon">📄</div>
+                  <div>
+                    <div class="receive-file-title">素材合集.zip</div>
+                    <div class="receive-file-sub">84 MB · 17:02</div>
+                  </div>
+                  <div class="receive-file-action">保存</div>
+                </div>
+                <div class="receive-file">
+                  <div class="receive-file-icon">🖼️</div>
+                  <div>
+                    <div class="receive-file-title">封面图-v2.png</div>
+                    <div class="receive-file-sub">2.1 MB · 16:58</div>
+                  </div>
+                  <div class="receive-file-action">保存</div>
+                </div>
+              </div>
+              <div class="run-section-label" style="padding:10px 16px 6px;">最近保存</div>
+              <div class="run-item">
+                <div class="run-item-dot" style="background:var(--green)"></div>
+                <div>
+                  <div class="run-item-text">会议纪要.pdf</div>
+                  <div class="run-item-sub">下载目录</div>
+                </div>
+                <div class="run-item-time">昨天</div>
+              </div>
+              <div class="receive-empty">
+                <div class="receive-empty-title">暂无待接收</div>
+                <div class="receive-empty-sub">等待 Mac 放入文件</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="phone-shell">
+            <div class="phone-notch">
+              <span class="phone-time">11:08</span>
+              <div class="phone-icons"><span>Wi‑Fi</span><span>74%</span></div>
+            </div>
+            <div class="phone-pill"></div>
+            <div class="phone-screen">
+              <div class="screen-header">
+                <div>
+                  <div class="screen-title">设备</div>
+                  <div class="screen-sub">当前信任目标</div>
+                </div>
+              </div>
+              <div class="device-panel">
+                <div class="card">
+                  <div class="card-title">当前 Mac</div>
+                  <div class="card-sub">当前目标</div>
+                  <div class="status-row">
+                    <div class="field" style="padding:9px 10px;width:auto;display:inline-block">192.168.43.158:38471</div>
+                    <div class="status-chip green">已信任</div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title">附近设备</div>
+                  <div class="card-sub">刷新可切换</div>
+                  <div class="action-row">
+                    <button class="action-btn">刷新发现</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title">手动地址</div>
+                  <div class="card-sub">找不到时填写</div>
+                  <div class="manual-grid">
+                    <div class="field">192.168.43.158</div>
+                    <div class="field">38471</div>
+                  </div>
+                  <div class="action-row">
+                    <button class="action-btn">保存地址</button>
+                    <button class="action-btn danger">断开当前 Mac</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="phone-shell">
+            <div class="phone-notch">
+              <span class="phone-time">11:16</span>
+              <div class="phone-icons"><span>5G</span><span>74%</span></div>
+            </div>
+            <div class="phone-pill"></div>
+            <div class="phone-screen">
+              <div class="screen-header">
+                <div class="back-btn">‹</div>
+                <div>
+                  <div class="screen-title">可靠性</div>
+                  <div class="screen-sub">权限与后台运行</div>
+                </div>
+              </div>
+              <div class="reliability-panel">
+                <div class="card">
+                  <div class="card-title">接力服务</div>
+                  <div class="card-sub">2 分钟前活跃</div>
+                  <div class="status-row">
+                    <div class="status-chip green">运行中</div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title">通知访问</div>
+                  <div class="card-sub">通知监听</div>
+                  <div class="status-row">
+                    <div class="status-chip green">已开启</div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title">系统通知</div>
+                  <div class="card-sub">前台提示</div>
+                  <div class="status-row">
+                    <div class="status-chip green">已允许</div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title">后台限制</div>
+                  <div class="card-sub">锁屏保活</div>
+                  <div class="status-row">
+                    <div class="status-chip amber">建议放行</div>
+                    <button class="action-btn">去放行</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+  </div>
+</body>
+</html>
