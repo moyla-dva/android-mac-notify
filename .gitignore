@@ -28,3 +28,6 @@ mac/dist/
 mac/**/.swiftpm/
 mac/**/*.dmg
 mac/**/*.zip
+
+# Design preview verification output
+design-previews/*-screenshot.png

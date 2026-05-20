@@ -6,6 +6,8 @@ Current public release channel: early test build.
 
 Do not upload debug packages for public installation.
 
+Before uploading artifacts, run the [Pre-Release QA checklist](PRE-RELEASE-QA.md).
+
 ## Android
 
 Do not distribute:
@@ -22,7 +24,7 @@ For public releases:
 - Install the APK on a real Android device before uploading
 - Android app data is not backed up by the system. Pairing and device tokens must be recreated after reinstalling or moving to another phone.
 
-The project reads Android release signing config from local `android/keystore.properties` when the file exists. This file and the keystore are intentionally ignored by git.
+The project reads Android release signing config from `~/.android-mac-notify/signing/keystore.properties` by default, or from `ANDROID_MAC_NOTIFY_SIGNING_DIR` when that environment variable is set. Legacy in-repo `android/keystore.properties` is still supported as a fallback. Signing material is intentionally ignored by git.
 
 Build:
 
@@ -30,6 +32,8 @@ Build:
 cd android
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleRelease
+cp app/build/outputs/apk/release/app-release.apk \
+  app/build/outputs/apk/release/android-mac-notify-android-v0.1.1.apk
 ```
 
 If signing config exists, the generated release APK can be installed directly. Without signing config, do not use the release APK as a public download.

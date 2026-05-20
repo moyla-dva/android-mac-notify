@@ -4,7 +4,7 @@ Android Mac Notify lets an Android phone hand off useful events to a Mac on the 
 
 It is built for a simple desk setup: keep the phone nearby, work on the Mac, and handle Android verification codes, links, and file delivery without picking up the phone every time.
 
-[Download v0.1.1 early test build](https://github.com/moyla-dva/android-mac-notify/releases/tag/v0.1.1) · [Release notes](docs/RELEASE.md) · License: MIT
+[Download v0.1.1 early test build](https://github.com/moyla-dva/android-mac-notify/releases/tag/v0.1.1) · [Release notes](docs/release/RELEASE.md) · License: MIT
 
 ## What It Does
 
@@ -51,9 +51,13 @@ This is an early test build.
 
 ```text
 android-mac-notify/
-  android/   Android app
-  mac/       macOS app
-  docs/      product, architecture, API, and release notes
+  android/   Android app source, Gradle config, tests, and local release assets
+  mac/       macOS app source, app bundle template, packaging scripts, and local builds
+  assets/    Shared app icon source files
+  docs/      Operational docs only; no UI design direction
+  design-system/ Product/design authority, project rule packets, and implementation contracts
+  design-previews/ HTML design specimens used as visual implementation references
+  scripts/   Repository utility scripts
 ```
 
 ## Development
@@ -85,17 +89,10 @@ cd ..
 ./mac/scripts/package-dmg.sh
 ```
 
-Android release signing reads local `android/keystore.properties` when present. Keystores and signing passwords must not be committed.
+Android release signing reads `~/.android-mac-notify/signing/keystore.properties` by default, or `ANDROID_MAC_NOTIFY_SIGNING_DIR` when set. Legacy in-repo `android/keystore.properties` is still supported as a fallback. Keystores and signing passwords must not be committed.
 
 ## Docs
 
-- [Product Direction](docs/PRODUCT-DIRECTION.md)
-- [MVP Spec](docs/MVP-SPEC.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [API Spec](docs/API-SPEC.md)
-- [Notification Routing](docs/NOTIFICATION-ROUTING.md)
-- [File Delivery MVP](docs/FILE-DELIVERY-MVP.md)
-- [UI Interaction Direction](docs/UI-INTERACTION-DIRECTION.md)
-- [QA Playbook](docs/QA-PLAYBOOK.md)
-- [Release Guide](docs/RELEASE.md)
-- [Archived planning docs](docs/archive/README.md)
+- [Documentation Scope](docs/README.md)
+- [Release Guide](docs/release/RELEASE.md)
+- [Pre-Release QA](docs/release/PRE-RELEASE-QA.md)
