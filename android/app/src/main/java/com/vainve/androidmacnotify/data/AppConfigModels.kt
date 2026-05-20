@@ -65,3 +65,11 @@ data class SharedFileDeliveryRecord(
     val canRetry: Boolean = true,
     val finishedAt: Long,
 )
+
+data class MacOutboundFileUi(
+    val id: String,
+    val fileName: String,
+    val size: Long,
+    val mimeType: String?,
+    val createdAt: Long,
+)

@@ -23,7 +23,7 @@ class SharedFileDeliveryItemSenderTest {
 
         assertTrue(result is SharedFileDeliveryItemResult.Success)
         assertEquals(FakeSendCall("192.168.1.2", 38471, "device-token"), client.sendCalls.single())
-        assertEquals("正在发送 0%...", harness.state.sharedFileStatus)
+        assertEquals("正在发送 0%...", harness.state.fileTransfer.sharedFileStatus)
         assertTrue(harness.records.isEmpty())
         assertTrue(harness.reachabilityUpdates.isEmpty())
     }
@@ -41,8 +41,11 @@ class SharedFileDeliveryItemSenderTest {
 
         assertTrue(result is SharedFileDeliveryItemResult.Failed)
         assertTrue((result as SharedFileDeliveryItemResult.Failed).retrySelections.isEmpty())
-        assertEquals(SharedFileDeliveryStage.Failed, harness.state.sharedFileTransfer?.stage)
-        assertEquals("原文件权限已失效，请重新从系统分享菜单或文件页选择文件。", harness.state.sharedFileStatus)
+        assertEquals(SharedFileDeliveryStage.Failed, harness.state.fileTransfer.sharedFileTransfer?.stage)
+        assertEquals(
+            "原文件权限已失效，请重新从系统分享菜单或文件页选择文件。",
+            harness.state.fileTransfer.sharedFileStatus,
+        )
         assertTrue(harness.records.isEmpty())
     }
 

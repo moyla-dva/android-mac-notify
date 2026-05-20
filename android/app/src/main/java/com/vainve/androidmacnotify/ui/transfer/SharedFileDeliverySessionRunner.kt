@@ -45,7 +45,9 @@ internal class SharedFileDeliverySessionRunner(
         }
 
         updateState {
-            it.copy(isSendingSharedFile = true)
+            it.updateFileTransfer { fileTransfer ->
+                fileTransfer.copy(isSendingSharedFile = true)
+            }
         }
 
         val totalCount = selections.size

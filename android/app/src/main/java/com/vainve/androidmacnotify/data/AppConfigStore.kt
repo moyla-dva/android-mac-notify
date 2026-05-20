@@ -239,6 +239,23 @@ class AppConfigStore(private val context: Context) {
         }
     }
 
+    suspend fun removeSharedFileDeliveryRecord(recordId: String) {
+        val trimmedRecordId = recordId.trim()
+        if (trimmedRecordId.isBlank()) return
+
+        context.dataStore.edit { preferences ->
+            val current = AppConfigCodecs.decodeSharedFileDeliveryRecords(
+                preferences[Keys.sharedFileDeliveryRecords].orEmpty()
+            )
+            val next = current.filterNot { it.recordId == trimmedRecordId }
+            if (next.isEmpty()) {
+                preferences.remove(Keys.sharedFileDeliveryRecords)
+            } else {
+                preferences[Keys.sharedFileDeliveryRecords] = AppConfigCodecs.encodeSharedFileDeliveryRecords(next)
+            }
+        }
+    }
+
 }
 
 private fun buildStableDeviceId(context: Context): String {

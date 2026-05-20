@@ -15,22 +15,21 @@ import com.vainve.androidmacnotify.network.PairingApi
 import com.vainve.androidmacnotify.network.RelayApi
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.pairing.DeviceDiscoveryCoordinator
+import com.vainve.androidmacnotify.ui.pairing.MacReachabilityRefreshCoordinator
 import com.vainve.androidmacnotify.ui.pairing.PairingRegistrationCoordinator
 import com.vainve.androidmacnotify.ui.pairing.RelayStateCoordinator
 import com.vainve.androidmacnotify.ui.pairing.SystemReliabilityCoordinator
+import com.vainve.androidmacnotify.ui.transfer.FileTransferUiState
+import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileCoordinator
+import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileReceiver
 import com.vainve.androidmacnotify.ui.transfer.SharedFileDeliveryCoordinator
 import com.vainve.androidmacnotify.ui.transfer.SharedFileTransferManager
-import com.vainve.androidmacnotify.ui.transfer.SharedFileTransferUi
-import com.vainve.androidmacnotify.network.isMacReceiverPaused
-import com.vainve.androidmacnotify.network.isPermanentRelayAuthFailure
-import com.vainve.androidmacnotify.network.toRelayStatusMessage
-import kotlinx.coroutines.Dispatchers
+import com.vainve.androidmacnotify.ui.transfer.updateFileTransfer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class PairingUiState(
     val deviceId: String = "",
@@ -55,11 +54,8 @@ data class PairingUiState(
     val macReachabilityStatus: MacReachabilityStatus = MacReachabilityStatus.Unknown,
     val macReachabilityCheckedAt: Long = 0L,
     val macReachabilityMessage: String? = null,
-    val sharedFileTransfer: SharedFileTransferUi? = null,
-    val sharedFileStatus: String? = null,
-    val isSendingSharedFile: Boolean = false,
+    val fileTransfer: FileTransferUiState = FileTransferUiState(),
     val recentRelayActivities: List<RelayActivityRecord> = emptyList(),
-    val recentSharedFileDeliveries: List<SharedFileDeliveryRecord> = emptyList(),
 )
 
 class PairingViewModel(application: Application) : AndroidViewModel(application) {
@@ -67,7 +63,6 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     private val systemReliabilityCoordinator = SystemReliabilityCoordinator(application)
     private val relayApi = RelayApi()
     private lateinit var deviceDiscoveryCoordinator: DeviceDiscoveryCoordinator
-    private var lastReachabilityRefreshAt = 0L
 
     private val _uiState = MutableStateFlow(PairingUiState())
     val uiState: StateFlow<PairingUiState> = _uiState.asStateFlow()
@@ -78,6 +73,12 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         readState = { _uiState.value },
         updateState = ::updateUiState,
     )
+    private val macReachabilityRefreshCoordinator = MacReachabilityRefreshCoordinator(
+        relayApi = relayApi,
+        configStore = configStore,
+        scope = viewModelScope,
+        readState = { _uiState.value },
+    )
     private val sharedFileDeliveryCoordinator = SharedFileDeliveryCoordinator(
         transferManager = SharedFileTransferManager(application),
         scope = viewModelScope,
@@ -85,6 +86,14 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         updateState = ::updateUiState,
         targetName = ::targetName,
         onRecordDelivery = ::recordSharedFileDelivery,
+        onMacReachabilityChanged = ::recordMacReachability,
+    )
+    private val macOutboundFileCoordinator = MacOutboundFileCoordinator(
+        relayApi = relayApi,
+        receiver = MacOutboundFileReceiver(application),
+        scope = viewModelScope,
+        readState = { _uiState.value },
+        updateState = ::updateUiState,
         onMacReachabilityChanged = ::recordMacReachability,
     )
     private val pairingRegistrationCoordinator = PairingRegistrationCoordinator(
@@ -121,7 +130,9 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             configStore.sharedFileDeliveryRecordsFlow.collect { records ->
                 _uiState.update {
-                    it.copy(recentSharedFileDeliveries = records)
+                    it.updateFileTransfer { fileTransfer ->
+                        fileTransfer.copy(recentSharedFileDeliveries = records)
+                    }
                 }
             }
         }
@@ -209,7 +220,15 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
-        pairingRegistrationCoordinator.requestPairingApproval(host = snapshot.host.trim(), port = port)
+        val selectedDiscoveredDevice = snapshot.discoveredDevices.firstOrNull {
+            it.host == snapshot.host.trim() && it.port == port
+        }
+
+        if (selectedDiscoveredDevice?.isPaired == true) {
+            pairingRegistrationCoordinator.verifyExistingPairingOrRequestApproval(selectedDiscoveredDevice)
+        } else {
+            pairingRegistrationCoordinator.requestPairingApproval(host = snapshot.host.trim(), port = port)
+        }
     }
 
     fun notificationAccessIntent(): Intent {
@@ -232,64 +251,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshConnectionStatus(force: Boolean = false) {
-        val now = System.currentTimeMillis()
-        if (!force && now - lastReachabilityRefreshAt < REACHABILITY_REFRESH_MIN_INTERVAL_MILLIS) {
-            return
-        }
-        lastReachabilityRefreshAt = now
-
-        viewModelScope.launch {
-            val snapshot = _uiState.value
-            if (!snapshot.relayEnabled) return@launch
-            if (snapshot.macReachabilityStatus == MacReachabilityStatus.AuthFailed) return@launch
-            val host = snapshot.host.takeIf { it.isNotBlank() } ?: return@launch
-            val port = snapshot.port.toIntOrNull() ?: return@launch
-            val deviceToken = snapshot.deviceToken.takeIf { it.isNotBlank() } ?: return@launch
-            val deviceId = snapshot.deviceId.takeIf { it.isNotBlank() } ?: return@launch
-
-            val result = withContext(Dispatchers.IO) {
-                relayApi.sendHeartbeat(
-                    host = host,
-                    port = port,
-                    deviceToken = deviceToken,
-                    deviceId = deviceId,
-                    networkType = "foreground",
-                )
-            }
-
-            result.onSuccess { response ->
-                when {
-                    !response.acceptsSession -> configStore.updateMacReachability(
-                        MacReachabilityStatus.AuthFailed,
-                        "旧配对已失效，请重新连接 Mac",
-                    )
-                    response.sessionState == "mac_paused" -> configStore.updateMacReachability(
-                        MacReachabilityStatus.MacPaused,
-                        "Mac 已暂停接收，重新开始后会继续接力",
-                    )
-                    response.sessionState == "paused" -> configStore.updateMacReachability(
-                        MacReachabilityStatus.Paused,
-                        "接力已暂停",
-                    )
-                    else -> configStore.updateMacReachability(MacReachabilityStatus.Reachable)
-                }
-            }.onFailure { error ->
-                when {
-                    error.isPermanentRelayAuthFailure() -> configStore.updateMacReachability(
-                        MacReachabilityStatus.AuthFailed,
-                        "旧配对已失效，请重新连接 Mac",
-                    )
-                    error.isMacReceiverPaused() -> configStore.updateMacReachability(
-                        MacReachabilityStatus.MacPaused,
-                        "Mac 已暂停接收，重新开始后会继续接力",
-                    )
-                    else -> configStore.updateMacReachability(
-                        MacReachabilityStatus.Unreachable,
-                        error.toRelayStatusMessage("无法连接到 ${snapshot.macDisplayName.ifBlank { "Mac" }}"),
-                    )
-                }
-            }
-        }
+        macReachabilityRefreshCoordinator.refresh(force)
     }
 
     fun handleShareIntent(intent: Intent) {
@@ -304,30 +266,43 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         sharedFileDeliveryCoordinator.retrySharedFileTransfer()
     }
 
-    fun retrySharedFileDeliveryRecord(record: SharedFileDeliveryRecord) {
+    fun retrySharedFileDeliveryRecord(recordId: String) {
+        val record = _uiState.value.fileTransfer.recentSharedFileDeliveries
+            .firstOrNull { it.recordId == recordId }
+            ?: return
         sharedFileDeliveryCoordinator.retrySharedFileDeliveryRecord(record)
+    }
+
+    fun removeSharedFileDeliveryRecord(recordId: String) {
+        viewModelScope.launch {
+            configStore.removeSharedFileDeliveryRecord(recordId)
+        }
     }
 
     fun cancelSharedFileTransfer() {
         sharedFileDeliveryCoordinator.cancelSharedFileTransfer()
     }
 
-    fun clearSharedFileDeliveryRecords() {
-        viewModelScope.launch {
-            configStore.clearSharedFileDeliveryRecords()
-        }
+    fun refreshMacOutboundFiles() {
+        macOutboundFileCoordinator.refresh()
+    }
+
+    fun receiveAllMacOutboundFiles() {
+        macOutboundFileCoordinator.receiveAll()
     }
 
     fun dismissCompletedSharedFileTransfer(transferId: String?) {
         if (transferId == null) return
         _uiState.update {
-            val currentTransfer = it.sharedFileTransfer ?: return@update it
+            val currentTransfer = it.fileTransfer.sharedFileTransfer ?: return@update it
             if (currentTransfer.transferId != transferId) return@update it
-            it.copy(
-                sharedFileTransfer = null,
-                sharedFileStatus = null,
-                isSendingSharedFile = false,
-            )
+            it.updateFileTransfer { fileTransfer ->
+                fileTransfer.copy(
+                    sharedFileTransfer = null,
+                    sharedFileStatus = null,
+                    isSendingSharedFile = false,
+                )
+            }
         }
     }
 
@@ -372,11 +347,16 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     registrationStatusFor(config)
                 },
-                sharedFileTransfer = it.sharedFileTransfer?.copy(
-                    targetName = listOfNotNull(config.macDisplayName, config.host.takeIf { host -> host.isNotBlank() })
-                        .firstOrNull()
-                ),
-            )
+            ).updateFileTransfer { fileTransfer ->
+                fileTransfer.copy(
+                    sharedFileTransfer = fileTransfer.sharedFileTransfer?.copy(
+                        targetName = listOfNotNull(
+                            config.macDisplayName,
+                            config.host.takeIf { host -> host.isNotBlank() },
+                        ).firstOrNull()
+                    ),
+                )
+            }
         }
         deviceDiscoveryCoordinator.updateDiscoveredDeviceList()
         sharedFileDeliveryCoordinator.markConfigLoaded()
@@ -416,10 +396,6 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
             config.macReachabilityStatus == MacReachabilityStatus.Paused -> "已暂停接力"
             else -> "已注册到 $targetName，正在确认连接状态"
         }
-    }
-
-    private companion object {
-        const val REACHABILITY_REFRESH_MIN_INTERVAL_MILLIS = 5_000L
     }
 
 }

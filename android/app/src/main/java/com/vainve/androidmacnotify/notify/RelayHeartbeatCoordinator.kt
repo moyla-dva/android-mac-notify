@@ -5,10 +5,9 @@ import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.AppConfigStore
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.network.RelayApi
-import com.vainve.androidmacnotify.network.isMacReceiverPaused
-import com.vainve.androidmacnotify.network.isPermanentRelayAuthFailure
 import com.vainve.androidmacnotify.network.isRetryableRelayFailure
-import com.vainve.androidmacnotify.network.toRelayStatusMessage
+import com.vainve.androidmacnotify.relay.MacReachabilityPolicy
+import com.vainve.androidmacnotify.relay.MacReachabilityUpdate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -57,7 +56,7 @@ internal class RelayHeartbeatCoordinator(
 
         if (!config.relayEnabled) {
             if (config.macReachabilityStatus != MacReachabilityStatus.Paused) {
-                appConfigStore.updateMacReachability(MacReachabilityStatus.Paused, "接力已暂停")
+                appConfigStore.applyReachabilityUpdate(MacReachabilityPolicy.forLocalRelayPaused())
             }
             return HeartbeatOutcome.Skipped
         }
@@ -75,53 +74,47 @@ internal class RelayHeartbeatCoordinator(
 
         return result.fold(
             onSuccess = { response ->
-                if (!response.acceptsSession) {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.AuthFailed,
-                        "旧配对已失效，请重新连接 Mac",
-                    )
-                    HeartbeatOutcome.PermanentFailure
-                } else if (response.sessionState == "mac_paused") {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.MacPaused,
-                        "Mac 已暂停接收，重新开始后会继续接力",
-                    )
-                    HeartbeatOutcome.MacPaused
-                } else {
-                    appConfigStore.updateMacReachability(MacReachabilityStatus.Reachable)
-                    if (flushPendingNotificationsIfDue(config, deviceToken, forceFlushPending)) {
-                        HeartbeatOutcome.Ready
-                    } else {
-                        HeartbeatOutcome.TemporaryFailure
+                val update = MacReachabilityPolicy.forHeartbeatSuccess(response)
+                appConfigStore.applyReachabilityUpdate(update)
+                when (update.status) {
+                    MacReachabilityStatus.AuthFailed -> HeartbeatOutcome.PermanentFailure
+                    MacReachabilityStatus.MacPaused -> HeartbeatOutcome.MacPaused
+                    MacReachabilityStatus.Paused -> HeartbeatOutcome.TemporaryFailure
+                    MacReachabilityStatus.Reachable -> {
+                        if (flushPendingNotificationsIfDue(config, deviceToken, forceFlushPending)) {
+                            HeartbeatOutcome.Ready
+                        } else {
+                            HeartbeatOutcome.TemporaryFailure
+                        }
                     }
+                    MacReachabilityStatus.Unreachable,
+                    MacReachabilityStatus.Unknown -> HeartbeatOutcome.TemporaryFailure
                 }
             },
             onFailure = { error ->
-                if (error.isPermanentRelayAuthFailure()) {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.AuthFailed,
-                        "旧配对已失效，请重新连接 Mac",
-                    )
-                    HeartbeatOutcome.PermanentFailure
-                } else if (error.isMacReceiverPaused()) {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.MacPaused,
-                        "Mac 已暂停接收，重新开始后会继续接力",
-                    )
-                    HeartbeatOutcome.MacPaused
-                } else {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.Unreachable,
-                        error.toRelayStatusMessage("无法连接到 ${config.macDisplayName ?: "Mac"}"),
-                    )
-                    if (error.isRetryableRelayFailure()) {
-                        HeartbeatOutcome.TemporaryFailure
-                    } else {
-                        HeartbeatOutcome.PermanentFailure
+                val update = MacReachabilityPolicy.forRelayFailure(
+                    error = error,
+                    targetName = config.macDisplayName ?: "Mac",
+                )
+                appConfigStore.applyReachabilityUpdate(update)
+                when (update.status) {
+                    MacReachabilityStatus.AuthFailed -> HeartbeatOutcome.PermanentFailure
+                    MacReachabilityStatus.MacPaused -> HeartbeatOutcome.MacPaused
+                    MacReachabilityStatus.Reachable -> HeartbeatOutcome.Ready
+                    else -> {
+                        if (error.isRetryableRelayFailure()) {
+                            HeartbeatOutcome.TemporaryFailure
+                        } else {
+                            HeartbeatOutcome.PermanentFailure
+                        }
                     }
                 }
             },
         )
+    }
+
+    private suspend fun AppConfigStore.applyReachabilityUpdate(update: MacReachabilityUpdate) {
+        updateMacReachability(update.status, update.message)
     }
 
     private fun nextHeartbeatDelay(outcome: HeartbeatOutcome): Long {

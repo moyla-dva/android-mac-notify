@@ -33,7 +33,7 @@ class SharedFileDeliverySessionRunnerTest {
         )
 
         assertTrue(result.retrySelections.isEmpty())
-        assertEquals(SharedFileDeliveryStage.Success, harness.state.sharedFileTransfer?.stage)
+        assertEquals(SharedFileDeliveryStage.Success, harness.state.fileTransfer.sharedFileTransfer?.stage)
         assertEquals(SharedFileDeliveryRecordStatus.Success, harness.records.single().status)
         assertEquals(2, harness.records.single().completedCount)
         assertEquals(300L, harness.records.single().totalBytes)
@@ -63,7 +63,7 @@ class SharedFileDeliverySessionRunnerTest {
         )
 
         assertEquals(listOf(second, third), result.retrySelections)
-        assertEquals(SharedFileDeliveryStage.Failed, harness.state.sharedFileTransfer?.stage)
+        assertEquals(SharedFileDeliveryStage.Failed, harness.state.fileTransfer.sharedFileTransfer?.stage)
         assertEquals(SharedFileDeliveryRecordStatus.Failed, harness.records.single().status)
         assertEquals(1, harness.records.single().completedCount)
         assertEquals(2, harness.records.single().sourceUris.size)
@@ -91,9 +91,9 @@ class SharedFileDeliverySessionRunnerTest {
 
         assertEquals(listOf(second), result.retrySelections)
         assertEquals(3, client.sendCalls.size)
-        assertEquals(SharedFileDeliveryStage.Failed, harness.state.sharedFileTransfer?.stage)
-        assertEquals(2, harness.state.sharedFileTransfer?.batchCompletedCount)
-        assertEquals(1, harness.state.sharedFileTransfer?.batchFailedCount)
+        assertEquals(SharedFileDeliveryStage.Failed, harness.state.fileTransfer.sharedFileTransfer?.stage)
+        assertEquals(2, harness.state.fileTransfer.sharedFileTransfer?.batchCompletedCount)
+        assertEquals(1, harness.state.fileTransfer.sharedFileTransfer?.batchFailedCount)
         assertEquals(SharedFileDeliveryRecordStatus.Failed, harness.records.single().status)
         assertEquals(2, harness.records.single().completedCount)
         assertEquals(listOf(second.uri.toString()), harness.records.single().sourceUris)
@@ -104,7 +104,7 @@ class SharedFileDeliverySessionRunnerTest {
         val harness = SharedFileDeliveryStateHarness(
             initialState = PairingUiState(
                 relayEnabled = false,
-                sharedFileTransfer = testTransferUi(),
+                fileTransfer = FileTransferUiState(sharedFileTransfer = testTransferUi()),
             )
         )
         val client = FakeSharedFileDeliveryTransferClient()
@@ -119,7 +119,7 @@ class SharedFileDeliverySessionRunnerTest {
 
         assertEquals(listOf(selection), result.retrySelections)
         assertTrue(client.sendCalls.isEmpty())
-        assertEquals(SharedFileDeliveryStage.Failed, harness.state.sharedFileTransfer?.stage)
+        assertEquals(SharedFileDeliveryStage.Failed, harness.state.fileTransfer.sharedFileTransfer?.stage)
         assertEquals(SharedFileDeliveryRecordStatus.Failed, harness.records.single().status)
         assertTrue(harness.records.single().canRetry)
     }

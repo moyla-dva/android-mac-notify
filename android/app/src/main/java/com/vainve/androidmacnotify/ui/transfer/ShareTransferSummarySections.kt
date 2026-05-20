@@ -103,9 +103,9 @@ internal fun TransferCompletionSummary(transfer: SharedFileTransferUi) {
         "Mac 已收到文件"
     }
     val description = if (transfer.batchTotalCount > 1) {
-        "文件会按投递顺序出现在 Mac 主面板。"
+        "Mac 接力记录会按投递顺序保留这些文件。"
     } else {
-        "文件卡片会出现在 Mac 主面板。"
+        "Mac 接力记录会保留这次文件投递。"
     }
 
     Surface(

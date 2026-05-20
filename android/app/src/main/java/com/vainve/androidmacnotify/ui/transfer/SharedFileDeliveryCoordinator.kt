@@ -2,8 +2,8 @@ package com.vainve.androidmacnotify.ui.transfer
 
 import android.content.Intent
 import android.net.Uri
-import com.vainve.androidmacnotify.data.SharedFileDeliveryRecord
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.data.SharedFileDeliveryRecord
 import com.vainve.androidmacnotify.ui.PairingUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -91,14 +91,14 @@ class SharedFileDeliveryCoordinator(
 
     fun cancelSharedFileTransfer() {
         val cancelToken = activeCancelToken ?: return
-        if (!readState().isSendingSharedFile) return
+        if (!readState().fileTransfer.isSendingSharedFile) return
 
         cancelToken.cancel()
         uiUpdater.showCancelling()
     }
 
     fun retrySharedFileTransfer() {
-        if (readState().isSendingSharedFile) return
+        if (readState().fileTransfer.isSendingSharedFile) return
         if (retrySelections.isEmpty()) return
 
         pendingSelections = retrySelections
@@ -107,11 +107,26 @@ class SharedFileDeliveryCoordinator(
     }
 
     fun retrySharedFileDeliveryRecord(record: SharedFileDeliveryRecord) {
-        if (readState().isSendingSharedFile) return
-        if (record.sourceUris.isEmpty()) return
+        if (readState().fileTransfer.isSendingSharedFile) return
+        if (!record.canRetry || record.sourceUris.isEmpty()) {
+            showFileSelectionAccessFailure()
+            return
+        }
 
-        val uris = record.sourceUris.map(Uri::parse)
-        handleSelectedFiles(uris)
+        val uris = record.sourceUris
+            .mapNotNull { rawUri -> rawUri.takeIf { it.isNotBlank() }?.let(Uri::parse) }
+        if (uris.isEmpty()) {
+            showFileSelectionAccessFailure()
+            return
+        }
+
+        val selections = runCatching {
+            transferManager.selectionsFrom(uris)
+        }.getOrElse {
+            showFileSelectionAccessFailure()
+            return
+        }
+        handleSelections(selections)
     }
 
     private fun sendSharedFiles(selections: List<SharedFileSelection>) {
@@ -132,7 +147,7 @@ class SharedFileDeliveryCoordinator(
     }
 
     private fun sendPendingSharedFileIfReady() {
-        if (!hasLoadedConfig || readState().isSendingSharedFile) return
+        if (!hasLoadedConfig || readState().fileTransfer.isSendingSharedFile) return
         val selections = pendingSelections
         if (selections.isEmpty()) return
         sendSharedFiles(selections)

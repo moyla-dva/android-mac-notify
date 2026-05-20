@@ -82,7 +82,7 @@ internal fun StatusIcon(stage: SharedFileDeliveryStage) {
 
     Box(
         modifier = Modifier
-            .size(56.dp)
+            .size(46.dp)
             .clip(CircleShape)
             .background(backgroundColor),
         contentAlignment = Alignment.Center,
@@ -91,7 +91,7 @@ internal fun StatusIcon(stage: SharedFileDeliveryStage) {
             imageVector = icon,
             contentDescription = null,
             tint = foregroundColor,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
@@ -100,7 +100,7 @@ internal fun StatusIcon(stage: SharedFileDeliveryStage) {
 internal fun FileInfoRow(transfer: SharedFileTransferUi) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Row(
@@ -114,7 +114,7 @@ internal fun FileInfoRow(transfer: SharedFileTransferUi) {
                 imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
 
             Column(

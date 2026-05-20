@@ -1,12 +1,14 @@
 package com.vainve.androidmacnotify.ui.pairing
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,13 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,86 +80,80 @@ fun ConnectionHero(
         else -> "保持手机和 Mac 在同一 Wi-Fi 或热点网络。"
     }
 
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
                 contentDescription = "协同连接状态，$title，$subtitle"
             },
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
             ) {
-                HeroDeviceNode(
-                    icon = Icons.Filled.PhoneAndroid,
-                    label = uiState.deviceDisplayName.ifBlank { "Android" },
-                    isActive = true,
-                )
-                HeroSignalRail(
-                    isActive = isConnected,
-                    isWarning = isAuthFailed || isMacPaused || isUnreachable || isPaused || isConfirming || isWaitingForMac,
+                Column(
                     modifier = Modifier.weight(1f),
-                )
-                HeroDeviceNode(
-                    icon = Icons.Filled.Computer,
-                    label = if (isPaired || uiState.host.isNotBlank()) targetName else "Mac",
-                    isActive = isPaired,
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = title,
-                        modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    HeroStatusBadge(
-                        label = when {
-                            isConnected -> "可用"
-                            isAuthFailed -> "需重新连接"
-                            isMacPaused -> "Mac 暂停"
-                            isUnreachable -> "不可达"
-                            isPaused -> "已暂停"
-                            isConfirming -> "确认中"
-                            isWaitingForMac -> "确认中"
-                            else -> "未连接"
-                        },
-                        isPositive = isConnected,
-                        isWarning = isPaired || isWaitingForMac,
-                    )
-                }
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.74f),
-                )
-                if (isPaired) {
                     Text(
-                        text = reachabilityFreshnessText(uiState),
+                        text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.62f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+
+                HeroStatusBadge(
+                    label = when {
+                        isConnected -> "可用"
+                        isAuthFailed -> "需重新连接"
+                        isMacPaused -> "Mac 暂停"
+                        isUnreachable -> "不可达"
+                        isPaused -> "已暂停"
+                        isConfirming -> "确认中"
+                        isWaitingForMac -> "确认中"
+                        else -> "未连接"
+                    },
+                    isPositive = isConnected,
+                    isWarning = isPaired || isWaitingForMac,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConnectionFactPill(
+                    label = "Target",
+                    value = if (isPaired || uiState.host.isNotBlank()) targetName else "等待选择",
+                    modifier = Modifier.weight(1f),
+                )
+                ConnectionFactPill(
+                    label = "Link",
+                    value = if (isConnected) "同网可用" else if (isPaused) "已暂停" else "待确认",
+                    modifier = Modifier.weight(1f),
+                )
+                ConnectionFactPill(
+                    label = "Last check",
+                    value = reachabilityShortText(uiState),
+                    modifier = Modifier.weight(1f),
+                )
             }
 
             if (isPaired) {
@@ -172,7 +164,7 @@ fun ConnectionHero(
                             .fillMaxWidth()
                             .heightIn(min = 46.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.primary,
                         ),
                     ) {
@@ -208,6 +200,52 @@ private fun reachabilityFreshnessText(uiState: PairingUiState): String {
     return "上次确认：$relativeTime"
 }
 
+private fun reachabilityShortText(uiState: PairingUiState): String {
+    if (uiState.macReachabilityCheckedAt <= 0L) {
+        return "未确认"
+    }
+    return DateUtils.getRelativeTimeSpanString(
+        uiState.macReachabilityCheckedAt,
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS,
+    ).toString()
+}
+
+@Composable
+private fun ConnectionFactPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.widthIn(min = 0.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun HeroDeviceNode(
     icon: ImageVector,
@@ -215,9 +253,9 @@ private fun HeroDeviceNode(
     isActive: Boolean,
 ) {
     val containerColor = if (isActive) {
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+        MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.surfaceVariant
     }
     val contentColor = if (isActive) {
         MaterialTheme.colorScheme.primary
@@ -228,7 +266,7 @@ private fun HeroDeviceNode(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.width(78.dp),
+        modifier = Modifier.width(72.dp),
     ) {
         Surface(
             shape = CircleShape,
@@ -239,14 +277,14 @@ private fun HeroDeviceNode(
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier
-                    .padding(14.dp)
-                    .size(26.dp),
+                    .padding(12.dp)
+                    .size(22.dp),
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.74f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -262,7 +300,7 @@ private fun HeroSignalRail(
     val railColor = when {
         isActive -> MaterialTheme.colorScheme.primary
         isWarning -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.22f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
     }
     Row(
         modifier = modifier.padding(horizontal = 6.dp),
@@ -404,7 +442,7 @@ private fun ActionPromptCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
         Row(

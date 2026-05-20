@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         incomingShareIntent = intent
         enableEdgeToEdge()
         setContent {
-            AndroidMacNotifyTheme {
+            AndroidMacNotifyTheme(darkTheme = true) {
                 val uiState by pairingViewModel.uiState.collectAsState()
                 val shareIntent = incomingShareIntent
                 val notificationAccessLauncher = rememberLauncherForActivityResult(
@@ -69,9 +69,11 @@ class MainActivity : ComponentActivity() {
                     },
                     onRetrySharedFileTransfer = pairingViewModel::retrySharedFileTransfer,
                     onRetrySharedFileDeliveryRecord = pairingViewModel::retrySharedFileDeliveryRecord,
+                    onRemoveSharedFileDeliveryRecord = pairingViewModel::removeSharedFileDeliveryRecord,
                     onCancelSharedFileTransfer = pairingViewModel::cancelSharedFileTransfer,
-                    onClearSharedFileDeliveryRecords = pairingViewModel::clearSharedFileDeliveryRecords,
                     onDismissCompletedSharedFileTransfer = pairingViewModel::dismissCompletedSharedFileTransfer,
+                    onRefreshMacOutboundFiles = pairingViewModel::refreshMacOutboundFiles,
+                    onReceiveAllMacOutboundFiles = pairingViewModel::receiveAllMacOutboundFiles,
                     onHostChange = pairingViewModel::updateHost,
                     onPortChange = pairingViewModel::updatePort,
                     onDeviceDisplayNameChange = pairingViewModel::updateDeviceDisplayName,

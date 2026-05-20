@@ -9,6 +9,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 data class NotificationRelayPayload(
@@ -42,6 +43,29 @@ data class SharedFileRelayResponse(
     val shareId: String,
     val fileName: String,
     val savedPath: String?,
+    val size: Long,
+)
+
+data class MacOutboundFile(
+    val id: String,
+    val fileName: String,
+    val size: Long,
+    val mimeType: String?,
+    val createdAt: Long,
+)
+
+data class MacOutboundFileDownload(
+    val fileId: String,
+    val fileName: String,
+    val mimeType: String?,
+    val size: Long,
+    val inputStream: InputStream,
+)
+
+data class MacOutboundFileDownloadResult(
+    val fileId: String,
+    val fileName: String,
+    val savedPath: String,
     val size: Long,
 )
 
@@ -290,6 +314,130 @@ class RelayApi(
                     savedPath = responseJson.optString("savedPath").takeIf { it.isNotBlank() },
                     size = responseJson.optLong("size").takeIf { it > 0L } ?: payload.size,
                 )
+            }
+        }
+    }
+
+    fun listMacOutboundFiles(
+        host: String,
+        port: Int,
+        deviceToken: String,
+    ): Result<List<MacOutboundFile>> {
+        return runCatching {
+            val request = Request.Builder()
+                .url("http://${hostForUrl(host)}:$port/api/v1/outbox/files")
+                .header("Authorization", "Bearer $deviceToken")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw relayApiException(
+                        operation = "Outbound file list",
+                        statusCode = response.code,
+                        responseBody = responseBody,
+                    )
+                }
+
+                val array = JSONObject(responseBody).optJSONArray("files")
+                    ?: return@use emptyList()
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.optJSONObject(index) ?: continue
+                        val id = item.optString("id")
+                        val fileName = item.optString("fileName")
+                        if (id.isBlank() || fileName.isBlank()) continue
+                        add(
+                            MacOutboundFile(
+                                id = id,
+                                fileName = fileName,
+                                size = item.optLong("size"),
+                                mimeType = item.optString("mimeType").takeIf { it.isNotBlank() },
+                                createdAt = item.optLong("createdAt"),
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun downloadMacOutboundFile(
+        host: String,
+        port: Int,
+        deviceToken: String,
+        file: MacOutboundFile,
+        save: (MacOutboundFileDownload) -> String,
+    ): Result<MacOutboundFileDownloadResult> {
+        return runCatching {
+            val request = Request.Builder()
+                .url("http://${hostForUrl(host)}:$port/api/v1/outbox/files/${file.id}/content")
+                .header("Authorization", "Bearer $deviceToken")
+                .get()
+                .build()
+
+            fileTransferClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val responseBody = response.body?.string().orEmpty()
+                    throw relayApiException(
+                        operation = "Outbound file download",
+                        statusCode = response.code,
+                        responseBody = responseBody,
+                    )
+                }
+
+                val body = response.body ?: throw IOException("Mac did not return a file body")
+                val savedPath = body.byteStream().use { input ->
+                    save(
+                        MacOutboundFileDownload(
+                            fileId = file.id,
+                            fileName = file.fileName,
+                            mimeType = file.mimeType ?: body.contentType()?.toString(),
+                            size = body.contentLength().takeIf { it > 0L } ?: file.size,
+                            inputStream = input,
+                        )
+                    )
+                }
+                MacOutboundFileDownloadResult(
+                    fileId = file.id,
+                    fileName = file.fileName,
+                    savedPath = savedPath,
+                    size = file.size,
+                )
+            }
+        }
+    }
+
+    fun ackMacOutboundFile(
+        host: String,
+        port: Int,
+        deviceToken: String,
+        deviceId: String,
+        fileId: String,
+        savedPath: String,
+    ): Result<Unit> {
+        return runCatching {
+            val json = JSONObject()
+                .put("deviceId", deviceId)
+                .put("receivedAt", System.currentTimeMillis())
+                .put("savedPath", savedPath)
+
+            val request = Request.Builder()
+                .url("http://${hostForUrl(host)}:$port/api/v1/outbox/files/$fileId/ack")
+                .header("Authorization", "Bearer $deviceToken")
+                .post(json.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw relayApiException(
+                        operation = "Outbound file ack",
+                        statusCode = response.code,
+                        responseBody = responseBody,
+                    )
+                }
             }
         }
     }

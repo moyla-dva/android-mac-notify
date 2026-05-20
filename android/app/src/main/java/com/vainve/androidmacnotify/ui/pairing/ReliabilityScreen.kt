@@ -11,14 +11,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vainve.androidmacnotify.ui.PairingUiState
 
@@ -35,15 +36,20 @@ fun ReliabilityScreen(
     ScreenColumn(modifier = modifier) {
         AppHeader(
             title = "可靠性",
-            subtitle = "让锁屏后接力更稳定。",
+            subtitle = "权限与后台运行",
         )
 
-        ReliabilitySettingsSection(
-            uiState = uiState,
-            onOpenNotificationAccess = onOpenNotificationAccess,
-            onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
-            onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ReliabilitySettingsSection(
+                uiState = uiState,
+                onOpenNotificationAccess = onOpenNotificationAccess,
+                onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
+                onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
+            )
+        }
     }
 }
 
@@ -56,7 +62,7 @@ private fun ReliabilitySettingsSection(
 ) {
     val serviceDisplay = relayServiceDisplay(uiState.notificationServiceLastActiveAt)
 
-    ReliabilitySettingRow(
+    ReliabilityEvidenceCard(
         icon = Icons.Filled.Notifications,
         title = "接力服务",
         subtitle = serviceDisplay.subtitle,
@@ -65,28 +71,28 @@ private fun ReliabilitySettingsSection(
         actionLabel = null,
         onAction = {},
     )
-    ReliabilitySettingRow(
+    ReliabilityEvidenceCard(
         icon = Icons.Filled.Notifications,
         title = "通知访问",
-        subtitle = "用于读取手机通知并生成 Mac 动作。",
+        subtitle = "通知监听",
         status = if (uiState.notificationAccessEnabled) "已开启" else "待开启",
         isReady = uiState.notificationAccessEnabled,
         actionLabel = if (uiState.notificationAccessEnabled) null else "去开启",
         onAction = onOpenNotificationAccess,
     )
-    ReliabilitySettingRow(
+    ReliabilityEvidenceCard(
         icon = Icons.Filled.Notifications,
         title = "系统通知",
-        subtitle = "用于显示前台服务状态，让接力更不容易被系统回收。",
+        subtitle = "前台提示",
         status = if (uiState.postNotificationsGranted) "已允许" else "待允许",
         isReady = uiState.postNotificationsGranted,
         actionLabel = if (uiState.postNotificationsGranted) null else "允许",
         onAction = onRequestPostNotificationsPermission,
     )
-    ReliabilitySettingRow(
+    ReliabilityEvidenceCard(
         icon = Icons.Filled.BatteryChargingFull,
         title = "后台限制",
-        subtitle = "点击后按系统提示放行；若进入列表页，请找到 Android Mac Notify 并设为不限制。",
+        subtitle = "锁屏保活",
         status = if (uiState.batteryOptimizationIgnored) "已放行" else "建议放行",
         isReady = uiState.batteryOptimizationIgnored,
         actionLabel = if (uiState.batteryOptimizationIgnored) null else "去放行",
@@ -95,7 +101,7 @@ private fun ReliabilitySettingsSection(
 }
 
 @Composable
-private fun ReliabilitySettingRow(
+private fun ReliabilityEvidenceCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -106,36 +112,49 @@ private fun ReliabilitySettingRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Column(
-                horizontalAlignment = androidx.compose.ui.Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 StatusBadge(
                     label = status,
@@ -143,7 +162,7 @@ private fun ReliabilitySettingRow(
                     isWarning = !isReady,
                 )
                 if (actionLabel != null) {
-                    Button(
+                    OutlinedButton(
                         onClick = onAction,
                         modifier = Modifier.heightIn(min = 40.dp),
                     ) {
@@ -168,7 +187,7 @@ private fun relayServiceDisplay(
     if (lastActiveAt <= 0L) {
         return RelayServiceDisplay(
             status = "待启动",
-            subtitle = "等待系统启动通知监听服务；开启通知访问后通常会自动启动。",
+            subtitle = "等待启动",
             isReady = false,
         )
     }
@@ -183,13 +202,13 @@ private fun relayServiceDisplay(
     return if (elapsed <= RELAY_SERVICE_ACTIVE_FRESH_MILLIS) {
         RelayServiceDisplay(
             status = "运行中",
-            subtitle = "通知监听服务$lastActiveText，锁屏后仍会继续尝试接力。",
+            subtitle = lastActiveText,
             isReady = true,
         )
     } else {
         RelayServiceDisplay(
             status = "可能受限",
-            subtitle = "通知监听服务$lastActiveText；若收不到通知，请检查后台限制。",
+            subtitle = lastActiveText,
             isReady = false,
         )
     }

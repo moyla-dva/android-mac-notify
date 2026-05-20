@@ -27,6 +27,13 @@ Public APKs should use the release build type and a release keystore.
 
 This repository does not commit signing certificates, keystores, or passwords. Generate signing material locally and keep it out of git.
 
+Default local signing location:
+
+- `~/.android-mac-notify/signing/keystore.properties`
+- `~/.android-mac-notify/signing/release/android-mac-notify-release.p12`
+
+Set `ANDROID_MAC_NOTIFY_SIGNING_DIR` to override the default signing directory on another machine.
+
 See:
 
-- [Release Guide](../docs/RELEASE.md)
+- [Release Guide](../docs/release/RELEASE.md)

@@ -9,10 +9,9 @@ import com.vainve.androidmacnotify.data.PendingNotificationEvent
 import com.vainve.androidmacnotify.data.RelayActivityRecord
 import com.vainve.androidmacnotify.network.NotificationRelayPayload
 import com.vainve.androidmacnotify.network.RelayApi
-import com.vainve.androidmacnotify.network.isMacReceiverPaused
-import com.vainve.androidmacnotify.network.isPermanentRelayAuthFailure
 import com.vainve.androidmacnotify.network.isRetryableRelayFailure
-import com.vainve.androidmacnotify.network.toRelayStatusMessage
+import com.vainve.androidmacnotify.relay.MacReachabilityPolicy
+import com.vainve.androidmacnotify.relay.MacReachabilityUpdate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -157,25 +156,12 @@ class NotificationRelayService : NotificationListenerService() {
             appConfigStore.removePendingNotification(payload.eventId)
             appConfigStore.recordRelayActivity(payload.toRelayActivityRecord())
         }.onFailure { error ->
-            if (error.isPermanentRelayAuthFailure()) {
-                appConfigStore.updateMacReachability(
-                    MacReachabilityStatus.AuthFailed,
-                    "旧配对已失效，请重新连接 Mac",
-                )
+            val update = MacReachabilityPolicy.forRelayFailure(error, config.targetName)
+            appConfigStore.applyReachabilityUpdate(update)
+            if (update.status == MacReachabilityStatus.AuthFailed) {
                 return
             }
 
-            if (error.isMacReceiverPaused()) {
-                appConfigStore.updateMacReachability(
-                    MacReachabilityStatus.MacPaused,
-                    "Mac 已暂停接收，重新开始后会继续接力",
-                )
-            } else {
-                appConfigStore.updateMacReachability(
-                    MacReachabilityStatus.Unreachable,
-                    error.toRelayStatusMessage("无法连接到 ${config.macDisplayName ?: "Mac"}"),
-                )
-            }
             if (error.isRetryableRelayFailure()) {
                 runCatching {
                     appConfigStore.enqueuePendingNotification(payload.toPendingNotificationEvent())
@@ -207,21 +193,9 @@ class NotificationRelayService : NotificationListenerService() {
                 appConfigStore.recordRelayActivity(event.toRelayActivityRecord())
             } else {
                 val error = result.exceptionOrNull()
-                if (error?.isPermanentRelayAuthFailure() == true) {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.AuthFailed,
-                        "旧配对已失效，请重新连接 Mac",
-                    )
-                } else if (error?.isMacReceiverPaused() == true) {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.MacPaused,
-                        "Mac 已暂停接收，重新开始后会继续接力",
-                    )
-                } else if (error != null) {
-                    appConfigStore.updateMacReachability(
-                        MacReachabilityStatus.Unreachable,
-                        error.toRelayStatusMessage("无法连接到 ${config.macDisplayName ?: "Mac"}"),
-                    )
+                if (error != null) {
+                    val update = MacReachabilityPolicy.forRelayFailure(error, config.targetName)
+                    appConfigStore.applyReachabilityUpdate(update)
                 }
                 return false
             }
@@ -288,6 +262,13 @@ class NotificationRelayService : NotificationListenerService() {
             postedAt = postedAt,
             relayedAt = System.currentTimeMillis(),
         )
+    }
+
+    private val AppConfig.targetName: String
+        get() = macDisplayName ?: "Mac"
+
+    private suspend fun AppConfigStore.applyReachabilityUpdate(update: MacReachabilityUpdate) {
+        updateMacReachability(update.status, update.message)
     }
 
 }

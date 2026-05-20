@@ -16,7 +16,7 @@ internal class SharedFileDeliveryStateHarness(
         port = "38471",
         deviceToken = "device-token",
         deviceId = "android-device",
-        sharedFileTransfer = testTransferUi(),
+        fileTransfer = FileTransferUiState(sharedFileTransfer = testTransferUi()),
     ),
 ) {
     var state = initialState

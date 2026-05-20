@@ -25,7 +25,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.vainve.androidmacnotify.data.SharedFileDeliveryRecord
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.pairing.DeviceManagementScreen
 import com.vainve.androidmacnotify.ui.pairing.PairingSetupScreen
@@ -54,10 +53,12 @@ fun AndroidMacNotifyApp(
     onHandleShareIntent: (Intent) -> Unit,
     onPickFilesRequested: () -> Unit,
     onRetrySharedFileTransfer: () -> Unit,
-    onRetrySharedFileDeliveryRecord: (SharedFileDeliveryRecord) -> Unit,
+    onRetrySharedFileDeliveryRecord: (String) -> Unit,
+    onRemoveSharedFileDeliveryRecord: (String) -> Unit,
     onCancelSharedFileTransfer: () -> Unit,
-    onClearSharedFileDeliveryRecords: () -> Unit,
     onDismissCompletedSharedFileTransfer: (String?) -> Unit,
+    onRefreshMacOutboundFiles: () -> Unit,
+    onReceiveAllMacOutboundFiles: () -> Unit,
     onHostChange: (String) -> Unit,
     onPortChange: (String) -> Unit,
     onDeviceDisplayNameChange: (String) -> Unit,
@@ -122,8 +123,8 @@ fun AndroidMacNotifyApp(
                         },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
@@ -145,11 +146,13 @@ fun AndroidMacNotifyApp(
                     onRefreshConnectionStatus = onRefreshConnectionStatus,
                     onRefreshDiscovery = onRefreshDiscovery,
                     onSelectDiscoveredDevice = onSelectDiscoveredDevice,
-                    onOpenNotificationAccess = onOpenNotificationAccess,
-                    onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
-                    onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
                     onOpenReliabilitySettings = {
                         navController.navigate(AppRoute.Reliability.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenDevices = {
+                        navController.navigate(AppRoute.Devices.route) {
                             launchSingleTop = true
                         }
                     },
@@ -163,9 +166,11 @@ fun AndroidMacNotifyApp(
                     onPickFilesRequested = onPickFilesRequested,
                     onRetrySharedFileTransfer = onRetrySharedFileTransfer,
                     onRetrySharedFileDeliveryRecord = onRetrySharedFileDeliveryRecord,
+                    onRemoveSharedFileDeliveryRecord = onRemoveSharedFileDeliveryRecord,
                     onCancelSharedFileTransfer = onCancelSharedFileTransfer,
-                    onClearSharedFileDeliveryRecords = onClearSharedFileDeliveryRecords,
                     onDismissCompletedSharedFileTransfer = onDismissCompletedSharedFileTransfer,
+                    onRefreshMacOutboundFiles = onRefreshMacOutboundFiles,
+                    onReceiveAllMacOutboundFiles = onReceiveAllMacOutboundFiles,
                     onOpenDevices = {
                         navController.navigate(AppRoute.Devices.route) {
                             launchSingleTop = true

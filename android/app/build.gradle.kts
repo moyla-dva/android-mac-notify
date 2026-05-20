@@ -5,11 +5,27 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val keystorePropertiesFile = rootProject.file("keystore.properties")
+val defaultSigningDir = File(System.getProperty("user.home"), ".android-mac-notify/signing")
+val overrideSigningDir = providers.environmentVariable("ANDROID_MAC_NOTIFY_SIGNING_DIR").orNull
+    ?.takeIf { it.isNotBlank() }
+    ?.let(::File)
+val externalSigningDir = overrideSigningDir ?: defaultSigningDir
+val externalKeystorePropertiesFile = externalSigningDir.resolve("keystore.properties")
+val legacyKeystorePropertiesFile = rootProject.file("keystore.properties")
+val keystorePropertiesFile = when {
+    externalKeystorePropertiesFile.exists() -> externalKeystorePropertiesFile
+    legacyKeystorePropertiesFile.exists() -> legacyKeystorePropertiesFile
+    else -> externalKeystorePropertiesFile
+}
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.inputStream().use(::load)
     }
+}
+
+fun resolveSigningFile(path: String): File {
+    val configuredFile = File(path)
+    return if (configuredFile.isAbsolute) configuredFile else keystorePropertiesFile.parentFile.resolve(path)
 }
 
 android {
@@ -33,7 +49,7 @@ android {
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
-                storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
+                storeFile = resolveSigningFile(keystoreProperties["storeFile"] as String)
                 storePassword = keystoreProperties["storePassword"] as String
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String

@@ -82,17 +82,11 @@ internal class DeviceDiscoveryCoordinator(
                 host = device.host,
                 port = device.port.toString(),
                 registrationStatus = if (device.isPaired) {
-                    "已选择已配对 Mac: ${device.macDisplayName}"
+                    "已选择 ${device.macDisplayName}"
                 } else {
-                    "已选择 ${device.macDisplayName}，正在请求 Mac 确认"
+                    "已选择 ${device.macDisplayName}"
                 },
             )
-        }
-
-        if (device.isPaired) {
-            onVerifyExistingPairingOrRequestApproval(device)
-        } else {
-            onRequestPairingApproval(device.host, device.port)
         }
     }
 
