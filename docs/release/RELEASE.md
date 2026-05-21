@@ -33,7 +33,7 @@ cd android
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleRelease
 cp app/build/outputs/apk/release/app-release.apk \
-  app/build/outputs/apk/release/android-mac-notify-android-v0.1.1.apk
+  app/build/outputs/apk/release/android-mac-notify-android-v0.1.2.apk
 ```
 
 If signing config exists, the generated release APK can be installed directly. Without signing config, do not use the release APK as a public download.
@@ -67,7 +67,7 @@ Package DMG:
 Output:
 
 ```text
-mac/dist/Android-Mac-Notify-macOS-arm64-v0.1.1.dmg
+mac/dist/Android-Mac-Notify-macOS-arm64-v0.1.2.dmg
 ```
 
 For public releases:
