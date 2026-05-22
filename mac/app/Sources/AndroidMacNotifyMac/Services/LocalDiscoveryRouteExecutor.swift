@@ -17,6 +17,7 @@ struct LocalDiscoveryRouteExecutor: Sendable {
             endpoint: endpoint,
             macDeviceId: routingState.macDeviceId,
             macDisplayName: macDisplayName,
+            tlsSha256Fingerprint: routingState.tlsSha256Fingerprint,
             now: runtime.nowMillis()
         )
         return LocalServerRouteExecution(response: response)

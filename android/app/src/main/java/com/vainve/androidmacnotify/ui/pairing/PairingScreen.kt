@@ -1,19 +1,30 @@
 package com.vainve.androidmacnotify.ui.pairing
 
 import android.text.format.DateUtils
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -25,17 +36,218 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.data.RelayActivityRecord
+import com.vainve.androidmacnotify.ui.DiscoveryUiState
 import com.vainve.androidmacnotify.ui.PairingUiState
+import com.vainve.androidmacnotify.ui.hasDraftAddress
+import com.vainve.androidmacnotify.ui.isPaired
+import com.vainve.androidmacnotify.ui.isWaitingForMac
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.theme.AndroidMacNotifyTheme
 import java.util.Calendar
+
+@Composable
+fun GlowRing(
+    active: Boolean,
+    online: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "GlowRingTransition")
+    val animatedRadiusMultiplier by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.22f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2000),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "GlowRadius"
+    )
+    val animatedAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.8f,
+        targetValue = 0.16f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2000),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "GlowAlpha"
+    )
+
+    val ringColor = when {
+        !active -> MaterialTheme.colorScheme.tertiary
+        online -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
+    }
+
+    Box(
+        modifier = modifier.size(120.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2, size.height / 2)
+            val baseRadius = size.minDimension / 3.4f
+
+            if (active) {
+                drawCircle(
+                    color = ringColor.copy(alpha = animatedAlpha),
+                    radius = baseRadius * animatedRadiusMultiplier,
+                    center = center,
+                    style = Stroke(width = 6.dp.toPx())
+                )
+            }
+
+            drawCircle(
+                color = ringColor,
+                radius = baseRadius,
+                center = center,
+                style = Stroke(width = 3.5f.dp.toPx())
+            )
+        }
+
+        Text(
+            text = if (active) "R" else "P",
+            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp),
+            fontWeight = FontWeight.Bold,
+            color = ringColor
+        )
+    }
+}
+
+@Composable
+private fun RelayActivityFeed(
+    recentActivities: List<RelayActivityRecord>,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "最近活跃日志",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        ) {
+            val displayList = recentActivities.sortedByDescending { it.relayedAt }.take(5)
+            if (displayList.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "暂无最近接力日志",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "通知被接力发送至 Mac 后，将在此显示",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    displayList.forEachIndexed { index, activity ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = activity.appName.firstOrNull()?.uppercase() ?: "•",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                val itemTitle = if (activity.title.isNotBlank()) {
+                                    "${activity.appName} - ${activity.title}"
+                                } else {
+                                    activity.appName
+                                }
+                                Text(
+                                    text = itemTitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = activity.text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            val relativeTime = DateUtils.getRelativeTimeSpanString(
+                                activity.relayedAt,
+                                System.currentTimeMillis(),
+                                DateUtils.SECOND_IN_MILLIS
+                            ).toString()
+
+                            Text(
+                                text = relativeTime,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                            )
+                        }
+
+                        if (index < displayList.lastIndex) {
+                            androidx.compose.material3.HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun PairingSetupScreen(
@@ -45,8 +257,7 @@ fun PairingSetupScreen(
     onRefreshConnectionStatus: () -> Unit,
     onRefreshDiscovery: () -> Unit,
     onSelectDiscoveredDevice: (DiscoveredMacDeviceUi) -> Unit,
-    onOpenReliabilitySettings: () -> Unit,
-    onOpenDevices: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ScreenColumn(modifier = modifier) {
@@ -57,8 +268,7 @@ fun PairingSetupScreen(
             onRefreshConnectionStatus = onRefreshConnectionStatus,
             onRefreshDiscovery = onRefreshDiscovery,
             onSelectDiscoveredDevice = onSelectDiscoveredDevice,
-            onOpenReliabilitySettings = onOpenReliabilitySettings,
-            onOpenDevices = onOpenDevices,
+            onOpenSettings = onOpenSettings,
         )
     }
 }
@@ -71,11 +281,10 @@ private fun PairingSetupContent(
     onRefreshConnectionStatus: () -> Unit,
     onRefreshDiscovery: () -> Unit,
     onSelectDiscoveredDevice: (DiscoveredMacDeviceUi) -> Unit,
-    onOpenReliabilitySettings: () -> Unit,
-    onOpenDevices: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
-    val isPaired = uiState.deviceToken.isNotBlank()
-    val isWaitingForMac = uiState.isRegistering || uiState.pairingRequestId.isNotBlank()
+    val isPaired = uiState.isPaired
+    val isWaitingForMac = uiState.isWaitingForMac
 
     LaunchedEffect(uiState.deviceToken, uiState.relayEnabled) {
         if (isPaired && uiState.relayEnabled) {
@@ -87,22 +296,7 @@ private fun PairingSetupContent(
         AppHeader(
             title = "Android Mac Notify",
             subtitle = if (uiState.relayEnabled) "接力运行中" else "接力已暂停",
-        ) {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-            ) {
-                IconButton(onClick = onOpenReliabilitySettings) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = "可靠性",
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
+        )
         RelayConnectionPanel(
             uiState = uiState,
             onSetRelayEnabled = onSetRelayEnabled,
@@ -110,6 +304,7 @@ private fun PairingSetupContent(
         )
         RelayRunSnapshot(uiState = uiState)
         RelayConnectionHints(uiState = uiState)
+        RelayActivityFeed(recentActivities = uiState.recentRelayActivities)
     } else {
         AppHeader(
             title = "选择 Mac",
@@ -125,7 +320,7 @@ private fun PairingSetupContent(
             uiState = uiState,
             isWaitingForMac = isWaitingForMac,
             onRegister = onRegister,
-            onOpenDevices = onOpenDevices,
+            onOpenSettings = onOpenSettings,
         )
     }
 }
@@ -138,6 +333,7 @@ private fun RelayRunSnapshot(uiState: PairingUiState) {
         modifier = Modifier.fillMaxWidth(),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Row(
             modifier = Modifier
@@ -185,29 +381,30 @@ private fun RelayConnectionPanel(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RelayNode(label = "A", active = isRunning)
-                RelayConnector(
-                    active = isRunning,
-                    modifier = Modifier.weight(1f),
-                )
-                RelayNode(label = "M", active = isRunning && uiState.macReachabilityStatus.isOnlineEnough())
-            }
+            GlowRing(
+                active = isRunning,
+                online = uiState.macReachabilityStatus.isOnlineEnough(),
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
             Text(
-                text = if (isRunning) "连接中" else "已暂停",
+                text = when {
+                    !isRunning -> "已暂停"
+                    uiState.macReachabilityStatus == MacReachabilityStatus.Reachable -> "已连接"
+                    else -> "连接中"
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = if (isRunning) {
-                    "通知接力开启"
-                } else {
-                    "接力已暂停"
+                text = when {
+                    !isRunning -> "接力已暂停 · 锁屏期间不会工作"
+                    uiState.macReachabilityStatus == MacReachabilityStatus.Reachable -> {
+                        val macName = uiState.macDisplayName.ifBlank { uiState.host }.ifBlank { "Mac" }
+                        "服务运行中 · 与 $macName 连接正常"
+                    }
+                    uiState.macReachabilityStatus == MacReachabilityStatus.MacPaused -> "Mac 端已暂停接力"
+                    uiState.macReachabilityStatus == MacReachabilityStatus.Unreachable -> "网络连接中断，正在重试"
+                    else -> "正在检测连接状态..."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -462,14 +659,16 @@ private fun PairingHeroCard() {
             Surface(
                 shape = androidx.compose.foundation.shape.CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(72.dp),
             ) {
-                Text(
-                    text = "M",
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Computer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
             }
             Text(
                 text = "连接到 Mac",
@@ -477,7 +676,7 @@ private fun PairingHeroCard() {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "首次配对确认",
+                text = "在同一局域网内找到目标 Mac，\n点击配对完成首次连接确认",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -491,13 +690,14 @@ private fun PairingActionRow(
     uiState: PairingUiState,
     isWaitingForMac: Boolean,
     onRegister: () -> Unit,
-    onOpenDevices: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
-    val preferredDevice = uiState.discoveredDevices.firstOrNull {
+    val discoveredDevices = uiState.discovery.discoveredDevices
+    val preferredDevice = discoveredDevices.firstOrNull {
         it.host == uiState.host && it.port.toString() == uiState.port
-    } ?: uiState.discoveredDevices.firstOrNull { it.isCurrentTarget }
-        ?: uiState.discoveredDevices.firstOrNull()
-    val hasDraftAddress = uiState.host.isNotBlank() && uiState.port.isNotBlank()
+    } ?: discoveredDevices.firstOrNull { it.isCurrentTarget }
+        ?: discoveredDevices.firstOrNull()
+    val hasDraftAddress = uiState.hasDraftAddress
     val primaryLabel = when {
         isWaitingForMac -> "等待 Mac 确认"
         preferredDevice != null && preferredDevice.isPaired -> "连接到当前 Mac"
@@ -520,7 +720,7 @@ private fun PairingActionRow(
             Text(primaryLabel)
         }
         OutlinedButton(
-            onClick = onOpenDevices,
+            onClick = onOpenSettings,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
@@ -547,27 +747,27 @@ fun PairingScreenPreview() {
                 host = "192.168.43.158",
                 port = "38471",
                 pairingToken = "pair_abcdef",
-                discoveredDevices = listOf(
-                    DiscoveredMacDeviceUi(
-                        serviceName = "当前 Mac",
-                        macDeviceId = "mac-1",
-                        macDisplayName = "当前 Mac",
-                        host = "192.168.43.158",
-                        port = 38471,
-                        isPaired = true,
-                        isCurrentTarget = true,
-                        status = "已配对，可自动连接",
+                discovery = DiscoveryUiState(
+                    discoveredDevices = listOf(
+                        DiscoveredMacDeviceUi(
+                            serviceName = "当前 Mac",
+                            macDeviceId = "mac-1",
+                            macDisplayName = "当前 Mac",
+                            host = "192.168.43.158",
+                            port = 38471,
+                            isPaired = true,
+                            isCurrentTarget = true,
+                            status = "已配对，可自动连接",
+                        ),
                     ),
                 ),
-                registrationStatus = "尚未注册到 Mac",
             ),
             onRegister = {},
             onSetRelayEnabled = {},
             onRefreshConnectionStatus = {},
             onRefreshDiscovery = {},
             onSelectDiscoveredDevice = {},
-            onOpenReliabilitySettings = {},
-            onOpenDevices = {},
+            onOpenSettings = {},
         )
     }
 }

@@ -3,6 +3,35 @@ import Testing
 
 struct AppLocalServerRuntimeProjectionTests {
     @Test
+    func testStartRequestedClearsErrorAndUsesResolvedHost() {
+        let projection = AppLocalServerRuntimeProjector.startRequested(
+            resolvedHost: "192.168.1.20",
+            currentHost: "127.0.0.1"
+        )
+
+        #expect(projection.currentHost == "192.168.1.20")
+        #expect(projection.lastError == nil)
+    }
+
+    @Test
+    func testStartRequestedKeepsCurrentHostWhenResolutionFails() {
+        let projection = AppLocalServerRuntimeProjector.startRequested(
+            resolvedHost: nil,
+            currentHost: "127.0.0.1"
+        )
+
+        #expect(projection.currentHost == "127.0.0.1")
+        #expect(projection.lastError == nil)
+    }
+
+    @Test
+    func testStartedClearsReceiverPause() {
+        let projection = AppLocalServerRuntimeProjector.started()
+
+        #expect(projection.isReceiverPaused == false)
+    }
+
+    @Test
     func testSnapshotProjectsRunningStateAndRecentNotifications() {
         let device = registeredDevice(name: "OCE-AN10", lastSeenAt: 1_000)
         let recentNotification = notificationSummary(eventId: "event-1", receivedAt: 1_100)
@@ -73,6 +102,22 @@ struct AppLocalServerRuntimeProjectionTests {
         #expect(projection.lastError == "端口被占用")
         #expect(projection.serverStatus == .failed(message: "端口被占用"))
         #expect(projection.connectionState == .networkUnavailable)
+    }
+
+    @Test
+    func testRestartSucceededRestoresPauseAndClearsError() {
+        let projection = AppLocalServerRuntimeProjector.restartSucceeded(shouldRestorePaused: true)
+
+        #expect(projection.isReceiverPaused == true)
+        #expect(projection.lastError == nil)
+    }
+
+    @Test
+    func testRestartSucceededLeavesReceiverActiveWhenPauseWasNotRequested() {
+        let projection = AppLocalServerRuntimeProjector.restartSucceeded(shouldRestorePaused: false)
+
+        #expect(projection.isReceiverPaused == false)
+        #expect(projection.lastError == nil)
     }
 
     private func localServerSnapshot(

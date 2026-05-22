@@ -18,6 +18,15 @@ struct AppLocalServerSnapshotProjection: Equatable {
     let connectionState: ConnectionState
 }
 
+struct AppLocalServerStartProjection: Equatable {
+    let currentHost: String
+    let lastError: String?
+}
+
+struct AppLocalServerStartedProjection: Equatable {
+    let isReceiverPaused: Bool
+}
+
 struct AppLocalServerStoppedProjection: Equatable {
     let serverStatus: ServerStatus
     let isReceiverPaused: Bool
@@ -33,7 +42,26 @@ struct AppLocalServerFailureProjection: Equatable {
     let connectionState: ConnectionState
 }
 
+struct AppLocalServerRestartSucceededProjection: Equatable {
+    let isReceiverPaused: Bool
+    let lastError: String?
+}
+
 enum AppLocalServerRuntimeProjector {
+    static func startRequested(
+        resolvedHost: String?,
+        currentHost: String
+    ) -> AppLocalServerStartProjection {
+        AppLocalServerStartProjection(
+            currentHost: resolvedHost ?? currentHost,
+            lastError: nil
+        )
+    }
+
+    static func started() -> AppLocalServerStartedProjection {
+        AppLocalServerStartedProjection(isReceiverPaused: false)
+    }
+
     static func snapshot(
         _ snapshot: LocalServerSnapshot,
         isReceiverPaused: Bool,
@@ -92,6 +120,13 @@ enum AppLocalServerRuntimeProjector {
             lastError: message,
             serverStatus: .failed(message: message),
             connectionState: .networkUnavailable
+        )
+    }
+
+    static func restartSucceeded(shouldRestorePaused: Bool) -> AppLocalServerRestartSucceededProjection {
+        AppLocalServerRestartSucceededProjection(
+            isReceiverPaused: shouldRestorePaused,
+            lastError: nil
         )
     }
 }

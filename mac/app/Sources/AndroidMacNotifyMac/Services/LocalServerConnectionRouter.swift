@@ -14,6 +14,7 @@ struct LocalServerConnectionRouter: Sendable {
     ) async {
         responder.start(connection)
 
+        var shouldCancel = true
         do {
             switch try await responder.receiveRequest(on: connection) {
             case let .buffered(request):
@@ -24,6 +25,12 @@ struct LocalServerConnectionRouter: Sendable {
                         request: request
                     )
                     try await responder.sendFile(response, on: connection)
+                case .sseEvents:
+                    shouldCancel = false
+                    await server.handleSSEConnection(request: request, connection: connection, responder: responder)
+                case .websocket:
+                    shouldCancel = false
+                    await server.handleWebSocketConnection(request: request, connection: connection, responder: responder)
                 default:
                     let response = try await server.route(request: request)
                     await responder.send(response, on: connection)
@@ -36,6 +43,8 @@ struct LocalServerConnectionRouter: Sendable {
             await responder.sendErrorResponse(for: error, on: connection)
         }
 
-        responder.cancel(connection)
+        if shouldCancel {
+            responder.cancel(connection)
+        }
     }
 }

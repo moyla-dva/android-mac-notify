@@ -8,6 +8,7 @@ struct LocalServerRoutingState: Sendable {
     var pairingApprovalStore: LocalPairingApprovalStore
     var sharedFileDirectoryURL: URL?
     var outboundFileStore: OutboundFileStore
+    var tlsSha256Fingerprint: String?
 
     init(
         macDeviceId: String,
@@ -16,7 +17,8 @@ struct LocalServerRoutingState: Sendable {
         notificationIngestStore: LocalNotificationIngestStore = LocalNotificationIngestStore(),
         pairingApprovalStore: LocalPairingApprovalStore = LocalPairingApprovalStore(),
         sharedFileDirectoryURL: URL? = nil,
-        outboundFileStore: OutboundFileStore = OutboundFileStore()
+        outboundFileStore: OutboundFileStore = OutboundFileStore(),
+        tlsSha256Fingerprint: String? = nil
     ) {
         self.macDeviceId = macDeviceId
         pairingTokenManager = LocalPairingTokenManager(lifetimeMillis: pairingTokenLifetimeMillis)
@@ -25,6 +27,7 @@ struct LocalServerRoutingState: Sendable {
         self.pairingApprovalStore = pairingApprovalStore
         self.sharedFileDirectoryURL = sharedFileDirectoryURL
         self.outboundFileStore = outboundFileStore
+        self.tlsSha256Fingerprint = tlsSha256Fingerprint
     }
 
     mutating func mutateRouteStores<Result>(

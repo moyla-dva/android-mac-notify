@@ -1,30 +1,6 @@
-import AppKit
 import Foundation
 
 extension AppState {
-    func copyVerificationCode(from summary: LocalNotificationSummary) {
-        if let action = summary.actionCandidates.first(where: { $0.kind == .copyVerificationCode }) {
-            execute(action: action, from: summary)
-            return
-        }
-
-        guard let verificationCode = summary.verificationCode else {
-            actionFeedbackMessage = "当前通知没有可复制的验证码"
-            return
-        }
-
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(verificationCode, forType: .string)
-
-        if let sender = summary.verificationSenderLabel {
-            actionFeedbackMessage = "已复制 \(sender) 验证码 \(verificationCode)"
-        } else {
-            actionFeedbackMessage = "已复制验证码 \(verificationCode)"
-        }
-        writeDiagnosticState()
-    }
-
     func executeNotificationAction(eventId: String, actionIdentifier: String) {
         let summary = notificationSummary(for: eventId)
         switch AppNotificationActionResolver.resolve(
@@ -43,22 +19,18 @@ extension AppState {
 
     func execute(action: ActionCandidate, from summary: LocalNotificationSummary) {
         guard action.sourceEventId == summary.eventId else {
-            let result = ActionResult(
-                actionId: action.actionId,
-                sourceEventId: action.sourceEventId,
-                status: .failed,
-                executedAt: Int64(Date().timeIntervalSince1970 * 1000),
-                message: "动作和通知不匹配"
+            record(
+                actionResult: AppActionResultProjector.sourceMismatch(
+                    action: action,
+                    executedAt: Int64(Date().timeIntervalSince1970 * 1000)
+                )
             )
-            record(actionResult: result)
-            actionFeedbackMessage = result.message
             writeDiagnosticState()
             return
         }
 
         let result = ActionExecutor.execute(action)
         record(actionResult: result)
-        actionFeedbackMessage = result.message
         writeDiagnosticState()
     }
 
@@ -108,14 +80,11 @@ extension AppState {
     }
 
     func loadPersistedActionResults() async {
-        switch await actionResultPersistenceController.loadResultsById() {
-        case let .loaded(resultsById):
-            actionResultsById = resultsById
-            writeDiagnosticState()
-        case let .failed(message):
-            lastError = message
-            writeDiagnosticState()
-        }
+        let projection = AppActionResultProjector.load(
+            await actionResultPersistenceController.loadResultsById()
+        )
+        apply(actionResultLoadProjection: projection)
+        writeDiagnosticState()
     }
 
     func persistActionResults() {
@@ -123,7 +92,9 @@ extension AppState {
         Task { [weak self, actionResultPersistenceController] in
             if let message = await actionResultPersistenceController.save(resultsById) {
                 await MainActor.run {
-                    self?.lastError = message
+                    self?.apply(
+                        actionResultPersistenceErrorProjection: AppActionResultProjector.persistenceFailed(message)
+                    )
                     self?.writeDiagnosticState()
                 }
             }
@@ -132,7 +103,7 @@ extension AppState {
 
     func clearPersistedActionResults() async {
         if let message = await actionResultPersistenceController.clear() {
-            lastError = message
+            apply(actionResultPersistenceErrorProjection: AppActionResultProjector.persistenceFailed(message))
         }
     }
 
@@ -147,13 +118,27 @@ extension AppState {
     }
 
     private func record(actionResult: ActionResult) {
-        var nextResults = actionResultsById
-        nextResults[actionResult.actionId] = actionResult
-        actionResultsById = nextResults
-        lastActionResult = actionResult
+        let projection = AppActionResultProjector.record(
+            actionResult,
+            currentResultsById: actionResultsById
+        )
+        apply(actionResultProjection: projection)
         persistActionResults()
-        if actionResult.status == .success {
-            actionCompletedSubject.send(actionResult)
+        if let completedActionResult = projection.completedActionResult {
+            actionCompletedSubject.send(completedActionResult)
         }
+    }
+
+    private func apply(actionResultLoadProjection projection: AppActionResultLoadProjection) {
+        if let actionResultsById = projection.actionResultsById {
+            self.actionResultsById = actionResultsById
+        }
+        if let lastError = projection.lastError {
+            self.lastError = lastError
+        }
+    }
+
+    private func apply(actionResultPersistenceErrorProjection projection: AppActionResultPersistenceErrorProjection) {
+        lastError = projection.lastError
     }
 }

@@ -82,8 +82,9 @@ struct LocalNotificationIngestStore: Sendable {
     ) -> LocalNotificationSummary {
         let inboundEvent = EventIngest.notificationEvent(from: payload, receivedAt: receivedAt)
         let actionCandidates = ActionClassifier.candidates(for: inboundEvent)
-        let ruleDecision = RuleDecision.passthrough(
+        let ruleDecision = generateRuleDecision(
             eventId: inboundEvent.eventId,
+            payload: payload,
             actionCandidates: actionCandidates
         )
 
@@ -106,6 +107,106 @@ struct LocalNotificationIngestStore: Sendable {
             actionCandidates: actionCandidates,
             ruleDecision: ruleDecision
         )
+    }
+
+    private func generateRuleDecision(
+        eventId: String,
+        payload: NotificationEventPayload,
+        actionCandidates: [ActionCandidate]
+    ) -> RuleDecision {
+        let category = NotificationNLPClassifier.shared.classify(
+            title: payload.title,
+            text: payload.text,
+            appName: payload.appName
+        )
+
+        let visibleActionIds = actionCandidates
+            .filter(\.isUserVisible)
+            .map(\.actionId)
+        let defaultActionId = actionCandidates
+            .filter(\.isUserVisible)
+            .sorted { lhs, rhs in lhs.priority > rhs.priority }
+            .first?
+            .actionId
+
+        let reasonCodes = ["nlp_category:\(category.rawValue)", "event:\(eventId)"]
+
+        switch category {
+        case .verificationCode:
+            return RuleDecision(
+                shouldPresentSystemNotification: true,
+                historyPolicy: .record,
+                visibleActionIds: visibleActionIds,
+                defaultActionId: defaultActionId,
+                reasonCodes: reasonCodes + ["verification_code_detected"],
+                primarySurface: .systemNotification,
+                secondarySurfaces: [.actionInbox, .history, .statusCard],
+                interruptionLevel: .urgent,
+                persistencePolicy: .record,
+                statusCardPolicy: nil,
+                privacyLevel: .standard
+            )
+
+        case .delivery:
+            return RuleDecision(
+                shouldPresentSystemNotification: false,
+                historyPolicy: .record,
+                visibleActionIds: visibleActionIds,
+                defaultActionId: defaultActionId,
+                reasonCodes: reasonCodes + ["delivery_status_update"],
+                primarySurface: .statusCard,
+                secondarySurfaces: [.history],
+                interruptionLevel: .passive,
+                persistencePolicy: .record,
+                statusCardPolicy: .quietUpdate,
+                privacyLevel: .standard
+            )
+
+        case .chat:
+            return RuleDecision(
+                shouldPresentSystemNotification: true,
+                historyPolicy: .record,
+                visibleActionIds: visibleActionIds,
+                defaultActionId: defaultActionId,
+                reasonCodes: reasonCodes + ["chat_message"],
+                primarySurface: .systemNotification,
+                secondarySurfaces: [.history],
+                interruptionLevel: .notify,
+                persistencePolicy: .record,
+                statusCardPolicy: nil,
+                privacyLevel: .standard
+            )
+
+        case .marketing:
+            return RuleDecision(
+                shouldPresentSystemNotification: false,
+                historyPolicy: .record,
+                visibleActionIds: visibleActionIds,
+                defaultActionId: defaultActionId,
+                reasonCodes: reasonCodes + ["low_value_history_only", "marketing_noise"],
+                primarySurface: .history,
+                secondarySurfaces: [],
+                interruptionLevel: InterruptionLevel.none,
+                persistencePolicy: .record,
+                statusCardPolicy: nil,
+                privacyLevel: .standard
+            )
+
+        case .normal:
+            return RuleDecision(
+                shouldPresentSystemNotification: false,
+                historyPolicy: .record,
+                visibleActionIds: visibleActionIds,
+                defaultActionId: defaultActionId,
+                reasonCodes: reasonCodes,
+                primarySurface: .history,
+                secondarySurfaces: [],
+                interruptionLevel: InterruptionLevel.none,
+                persistencePolicy: .record,
+                statusCardPolicy: nil,
+                privacyLevel: .standard
+            )
+        }
     }
 
     private mutating func pruneAcceptedEventIDs(now: Int64) {

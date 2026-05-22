@@ -6,7 +6,7 @@ struct SharedFileReceiveInlineCardView: View {
 
     var body: some View {
         if let status = appState.sharedFileReceiveStatus {
-            SharedFileReceiveCardContent(status: status) {
+            SharedFileReceiveCardContent(status: status, appState: appState) {
                 appState.dismissSharedFileReceiveStatus()
             }
         }
@@ -15,93 +15,93 @@ struct SharedFileReceiveInlineCardView: View {
 
 private struct SharedFileReceiveCardContent: View {
     let status: SharedFileReceiveStatus
+    @ObservedObject var appState: AppState
     let onClose: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: status.systemImageName)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(status.accentColor)
-                    .frame(width: 22, height: 22)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(status.title)
-                        .font(.callout.weight(.semibold))
-                    Text(status.fileName)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(RelayMacTheme.secondaryText)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-
-                Spacer()
-
-                HStack(spacing: 6) {
-                    if let batchPositionText = status.batchPositionText {
-                        StatusBadge(text: batchPositionText, color: status.accentColor)
-                    }
-                    StatusBadge(text: "直传", color: status.accentColor)
-                }
-
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(AnyButtonStyle(FileReceiveDismissButtonStyle()))
-                .help("隐藏接收状态")
-            }
-
-            if status.totalBytes > 0 {
-                ProgressView(value: status.progress)
-                    .tint(status.accentColor)
-            } else {
-                ProgressView()
-                    .tint(status.accentColor)
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(status.bytesText)
-                    .font(.caption)
-                    .foregroundStyle(RelayMacTheme.secondaryText)
-                    .lineLimit(1)
-
-                if let speedText = status.speedText {
-                    Text(speedText)
-                        .font(.caption2.monospaced().weight(.medium))
-                        .foregroundStyle(RelayMacTheme.secondaryText)
-                }
-
-                Spacer()
-
-                if let remainingText = status.remainingText {
-                    Text(remainingText)
-                        .font(.caption2.monospaced().weight(.medium))
-                        .foregroundStyle(RelayMacTheme.secondaryText)
-                }
-            }
-
-            HStack(spacing: 6) {
-                if let message = status.message, !message.isEmpty {
-                    Text(message)
-                        .font(.caption2)
-                        .foregroundStyle(status.stage == .failed ? RelayMacTheme.danger : RelayMacTheme.secondaryText)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                Text("更新于 \(status.updatedDate, style: .time)")
-                    .font(.caption2)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("FILE RELAY")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(RelayMacTheme.mutedText)
+                Spacer()
+                Text(status.stage == .receiving ? "传输中" : "失败")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(status.accentColor)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(status.stage == .receiving ? "正在接收: \(status.fileName)" : "文件接收失败")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(RelayMacTheme.primaryText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                HStack {
+                    Text(status.bytesText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+
+                    Spacer()
+
+                    if let speedText = status.speedText {
+                        Text(speedText)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(RelayMacTheme.secondaryText)
+                    }
+                }
+
+                if status.stage == .receiving {
+                    ProgressView(value: status.totalBytes > 0 ? status.progress : 0.0)
+                        .tint(status.accentColor)
+                        .scaleEffect(x: 1, y: 1.2, anchor: .center)
+                        .padding(.vertical, 2)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
+
+            Divider()
+                .overlay(status.accentColor.opacity(0.18))
+
+            HStack(spacing: 0) {
+                Button {
+                    appState.toggleReceiverPause()
+                } label: {
+                    Text(appState.isReceiverPaused ? "恢复" : "暂停")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(status.accentColor)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.plain)
+
+                Divider()
+                    .frame(height: 32)
+                    .overlay(status.accentColor.opacity(0.18))
+
+                Button {
+                    onClose()
+                } label: {
+                    Text("取消")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.plain)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RelayMacTheme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(status.accentColor.opacity(0.04))
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(RelayMacTheme.border, lineWidth: 1)
+                .stroke(status.accentColor.opacity(0.24), lineWidth: 1)
         )
+        .padding(.vertical, 4)
     }
 }
 

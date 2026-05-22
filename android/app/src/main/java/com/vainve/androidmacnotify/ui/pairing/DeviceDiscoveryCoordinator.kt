@@ -6,6 +6,8 @@ import com.vainve.androidmacnotify.network.MacDiscoveryResult
 import com.vainve.androidmacnotify.ui.PairingUiState
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.discovery.MacDiscoveryCoordinator
+import com.vainve.androidmacnotify.ui.isPaired
+import com.vainve.androidmacnotify.ui.parsedPort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -28,15 +30,24 @@ internal class DeviceDiscoveryCoordinator(
         }
         updateState {
             it.copy(
-                isDiscovering = true,
-                discoveryStatus = "正在查找附近的 Mac...",
-                discoveredDevices = if (clearExisting) emptyList() else it.discoveredDevices,
+                discovery = it.discovery.copy(
+                    isDiscovering = true,
+                    status = "正在查找附近的 Mac...",
+                    discoveredDevices = if (clearExisting) emptyList() else it.discovery.discoveredDevices,
+                ),
             )
         }
 
         macDiscoveryCoordinator.start(
             onStatus = { status ->
-                updateState { it.copy(discoveryStatus = status, isDiscovering = status.contains("正在")) }
+                updateState {
+                    it.copy(
+                        discovery = it.discovery.copy(
+                            status = status,
+                            isDiscovering = status.contains("正在"),
+                        )
+                    )
+                }
             },
             onDeviceListChanged = {
                 updateDiscoveredDeviceList()
@@ -81,11 +92,7 @@ internal class DeviceDiscoveryCoordinator(
             it.copy(
                 host = device.host,
                 port = device.port.toString(),
-                registrationStatus = if (device.isPaired) {
-                    "已选择 ${device.macDisplayName}"
-                } else {
-                    "已选择 ${device.macDisplayName}"
-                },
+                registration = it.registration.copy(status = "已选择 ${device.macDisplayName}"),
             )
         }
     }
@@ -95,27 +102,29 @@ internal class DeviceDiscoveryCoordinator(
         val devices = macDiscoveryCoordinator.buildDeviceList(
             currentMacDeviceId = snapshot.macDeviceId,
             currentHost = snapshot.host,
-            currentPort = snapshot.port.toIntOrNull(),
-            hasDeviceToken = snapshot.deviceToken.isNotBlank(),
+            currentPort = snapshot.parsedPort,
+            hasDeviceToken = snapshot.isPaired,
         )
 
         updateState {
             it.copy(
-                discoveredDevices = devices,
-                discoveryStatus = if (devices.isEmpty()) {
-                    it.discoveryStatus
-                } else {
-                    "找到 ${devices.size} 台 Mac"
-                },
-                isDiscovering = false,
+                discovery = it.discovery.copy(
+                    discoveredDevices = devices,
+                    status = if (devices.isEmpty()) {
+                        it.discovery.status
+                    } else {
+                        "找到 ${devices.size} 台 Mac"
+                    },
+                    isDiscovering = false,
+                ),
             )
         }
     }
 
     private fun autoConnectPairedDeviceIfNeeded(device: MacDiscoveryResult) {
         val snapshot = readState()
-        val currentPort = snapshot.port.toIntOrNull()
-        val isPairedDevice = snapshot.deviceToken.isNotBlank() &&
+        val currentPort = snapshot.parsedPort
+        val isPairedDevice = snapshot.isPaired &&
             snapshot.macDeviceId.isNotBlank() &&
             device.macDeviceId == snapshot.macDeviceId
 
@@ -126,7 +135,7 @@ internal class DeviceDiscoveryCoordinator(
                 it.copy(
                     host = device.host,
                     port = device.port.toString(),
-                    registrationStatus = "已自动连接到 ${device.macDisplayName}",
+                    registration = it.registration.copy(status = "已自动连接到 ${device.macDisplayName}"),
                 )
             }
             updateDiscoveredDeviceList()
@@ -137,6 +146,8 @@ internal class DeviceDiscoveryCoordinator(
                     port = device.port,
                     pairingToken = snapshot.pairingToken,
                     deviceDisplayName = snapshot.deviceDisplayName,
+                    tlsSha256Fingerprint = device.tlsSha256Fingerprint,
+                    clearTlsSha256Fingerprint = device.tlsSha256Fingerprint == null,
                 )
             }
         }
@@ -144,8 +155,8 @@ internal class DeviceDiscoveryCoordinator(
         if (
             verifiedPairedMacDeviceId != device.macDeviceId &&
             verifyingPairedMacDeviceId != device.macDeviceId &&
-            !snapshot.isRegistering &&
-            snapshot.pairingRequestId.isBlank()
+            !snapshot.registration.isRegistering &&
+            snapshot.registration.requestId.isBlank()
         ) {
             verifyingPairedMacDeviceId = device.macDeviceId
             onVerifyExistingPairingOrRequestApproval(
@@ -158,6 +169,7 @@ internal class DeviceDiscoveryCoordinator(
                     isPaired = true,
                     isCurrentTarget = true,
                     status = "正在确认配对状态",
+                    tlsSha256Fingerprint = device.tlsSha256Fingerprint,
                 )
             )
         }

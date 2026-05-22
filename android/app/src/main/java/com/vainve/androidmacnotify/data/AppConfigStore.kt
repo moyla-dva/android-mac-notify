@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
 import java.util.UUID
+import com.vainve.androidmacnotify.notify.WifiHelper
 
 private const val DATASTORE_NAME = "android_mac_notify_config"
 private const val MAX_SHARED_FILE_DELIVERY_RECORDS = 10
@@ -21,7 +22,7 @@ private const val MAX_RELAY_ACTIVITY_RECORDS = 20
 
 private val Context.dataStore by preferencesDataStore(name = DATASTORE_NAME)
 
-class AppConfigStore(private val context: Context) {
+open class AppConfigStore(private val context: Context) {
     private val defaultDeviceId: String by lazy { buildStableDeviceId(context) }
     private val defaultDeviceDisplayName: String by lazy {
         android.os.Build.MODEL.orEmpty().ifBlank { "Android Device" }
@@ -44,39 +45,54 @@ class AppConfigStore(private val context: Context) {
         val pendingNotificationEvents = stringPreferencesKey("pending_notification_events")
         val relayActivityRecords = stringPreferencesKey("relay_activity_records")
         val sharedFileDeliveryRecords = stringPreferencesKey("shared_file_delivery_records")
+        val pendingMacOutboundFiles = stringPreferencesKey("pending_mac_outbound_files")
+        val isCheckingMacOutboundFiles = booleanPreferencesKey("is_checking_mac_outbound_files")
+        val isReceivingMacOutboundFile = booleanPreferencesKey("is_receiving_mac_outbound_file")
+        val macOutboundStatus = stringPreferencesKey("mac_outbound_status")
+        val tlsSha256Fingerprint = stringPreferencesKey("tls_sha256_fingerprint")
+        val pairedWifiSsid = stringPreferencesKey("paired_wifi_ssid")
     }
 
-    val configFlow: Flow<AppConfig> = context.dataStore.data.map { preferences ->
-        AppConfig(
-            deviceId = preferences[Keys.deviceId] ?: defaultDeviceId,
-            deviceDisplayName = preferences[Keys.deviceDisplayName] ?: defaultDeviceDisplayName,
-            host = preferences[Keys.host] ?: "",
-            port = preferences[Keys.port] ?: 38471,
-            pairingToken = preferences[Keys.pairingToken] ?: "",
-            deviceToken = preferences[Keys.deviceToken],
-            macDeviceId = preferences[Keys.macDeviceId],
-            macDisplayName = preferences[Keys.macDisplayName],
-            relayEnabled = preferences[Keys.relayEnabled] ?: true,
-            notificationServiceLastActiveAt = preferences[Keys.notificationServiceLastActiveAt] ?: 0L,
-            macReachabilityStatus = AppConfigCodecs.decodeMacReachabilityStatus(preferences[Keys.macReachabilityStatus]),
-            macReachabilityCheckedAt = preferences[Keys.macReachabilityCheckedAt] ?: 0L,
-            macReachabilityMessage = preferences[Keys.macReachabilityMessage],
-        )
-    }
+    open val configFlow: Flow<AppConfig>
+        get() = context.dataStore.data.map { preferences ->
+            AppConfig(
+                deviceId = preferences[Keys.deviceId] ?: defaultDeviceId,
+                deviceDisplayName = preferences[Keys.deviceDisplayName] ?: defaultDeviceDisplayName,
+                host = preferences[Keys.host] ?: "",
+                port = preferences[Keys.port] ?: 38471,
+                pairingToken = preferences[Keys.pairingToken] ?: "",
+                deviceToken = preferences[Keys.deviceToken],
+                macDeviceId = preferences[Keys.macDeviceId],
+                macDisplayName = preferences[Keys.macDisplayName],
+                relayEnabled = preferences[Keys.relayEnabled] ?: true,
+                notificationServiceLastActiveAt = preferences[Keys.notificationServiceLastActiveAt] ?: 0L,
+                macReachabilityStatus = AppConfigCodecs.decodeMacReachabilityStatus(preferences[Keys.macReachabilityStatus]),
+                macReachabilityCheckedAt = preferences[Keys.macReachabilityCheckedAt] ?: 0L,
+                macReachabilityMessage = preferences[Keys.macReachabilityMessage],
+                pendingMacOutboundFiles = AppConfigCodecs.decodeMacOutboundFiles(preferences[Keys.pendingMacOutboundFiles]),
+                isCheckingMacOutboundFiles = preferences[Keys.isCheckingMacOutboundFiles] ?: false,
+                isReceivingMacOutboundFile = preferences[Keys.isReceivingMacOutboundFile] ?: false,
+                macOutboundStatus = preferences[Keys.macOutboundStatus],
+                tlsSha256Fingerprint = preferences[Keys.tlsSha256Fingerprint],
+                pairedWifiSsid = preferences[Keys.pairedWifiSsid],
+            )
+        }
 
-    val sharedFileDeliveryRecordsFlow: Flow<List<SharedFileDeliveryRecord>> = context.dataStore.data.map { preferences ->
-        AppConfigCodecs.trimSharedFileDeliveryRecords(
-            records = AppConfigCodecs.decodeSharedFileDeliveryRecords(preferences[Keys.sharedFileDeliveryRecords].orEmpty()),
-            maxSize = MAX_SHARED_FILE_DELIVERY_RECORDS,
-            maxSuccessSize = MAX_SUCCESS_SHARED_FILE_DELIVERY_RECORDS,
-        )
-    }
+    val sharedFileDeliveryRecordsFlow: Flow<List<SharedFileDeliveryRecord>>
+        get() = context.dataStore.data.map { preferences ->
+            AppConfigCodecs.trimSharedFileDeliveryRecords(
+                records = AppConfigCodecs.decodeSharedFileDeliveryRecords(preferences[Keys.sharedFileDeliveryRecords].orEmpty()),
+                maxSize = MAX_SHARED_FILE_DELIVERY_RECORDS,
+                maxSuccessSize = MAX_SUCCESS_SHARED_FILE_DELIVERY_RECORDS,
+            )
+        }
 
-    val relayActivityRecordsFlow: Flow<List<RelayActivityRecord>> = context.dataStore.data.map { preferences ->
-        AppConfigCodecs.decodeRelayActivityRecords(preferences[Keys.relayActivityRecords].orEmpty())
-            .sortedByDescending { it.relayedAt }
-            .take(MAX_RELAY_ACTIVITY_RECORDS)
-    }
+    val relayActivityRecordsFlow: Flow<List<RelayActivityRecord>>
+        get() = context.dataStore.data.map { preferences ->
+            AppConfigCodecs.decodeRelayActivityRecords(preferences[Keys.relayActivityRecords].orEmpty())
+                .sortedByDescending { it.relayedAt }
+                .take(MAX_RELAY_ACTIVITY_RECORDS)
+        }
 
     suspend fun initializeIfNeeded() {
         context.dataStore.edit { preferences ->
@@ -97,12 +113,20 @@ class AppConfigStore(private val context: Context) {
         port: Int,
         pairingToken: String,
         deviceDisplayName: String,
+        tlsSha256Fingerprint: String? = null,
+        clearTlsSha256Fingerprint: Boolean = false,
     ) {
         context.dataStore.edit { preferences ->
+            val normalizedFingerprint = tlsSha256Fingerprint?.takeIf { it.isNotBlank() }
             preferences[Keys.host] = host.trim()
             preferences[Keys.port] = port
             preferences[Keys.pairingToken] = pairingToken.trim()
             preferences[Keys.deviceDisplayName] = deviceDisplayName.trim()
+            if (normalizedFingerprint != null) {
+                preferences[Keys.tlsSha256Fingerprint] = normalizedFingerprint
+            } else if (clearTlsSha256Fingerprint) {
+                preferences.remove(Keys.tlsSha256Fingerprint)
+            }
         }
     }
 
@@ -110,8 +134,11 @@ class AppConfigStore(private val context: Context) {
         deviceToken: String,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String? = null,
     ) {
+        val currentSsid = WifiHelper.getCurrentWifiSsid(context)
         context.dataStore.edit { preferences ->
+            val normalizedFingerprint = tlsSha256Fingerprint?.takeIf { it.isNotBlank() }
             preferences[Keys.deviceToken] = deviceToken
             preferences[Keys.macDeviceId] = macDeviceId
             preferences[Keys.macDisplayName] = macDisplayName
@@ -119,6 +146,16 @@ class AppConfigStore(private val context: Context) {
             preferences[Keys.macReachabilityStatus] = MacReachabilityStatus.Reachable.name
             preferences[Keys.macReachabilityCheckedAt] = System.currentTimeMillis()
             preferences.remove(Keys.macReachabilityMessage)
+            if (normalizedFingerprint != null) {
+                preferences[Keys.tlsSha256Fingerprint] = normalizedFingerprint
+            } else {
+                preferences.remove(Keys.tlsSha256Fingerprint)
+            }
+            if (currentSsid != null) {
+                preferences[Keys.pairedWifiSsid] = currentSsid
+            } else {
+                preferences.remove(Keys.pairedWifiSsid)
+            }
         }
     }
 
@@ -139,7 +176,7 @@ class AppConfigStore(private val context: Context) {
         }
     }
 
-    suspend fun updateMacReachability(
+    open suspend fun updateMacReachability(
         status: MacReachabilityStatus,
         message: String? = null,
         checkedAt: Long = System.currentTimeMillis(),
@@ -172,6 +209,8 @@ class AppConfigStore(private val context: Context) {
             preferences.remove(Keys.macReachabilityStatus)
             preferences.remove(Keys.macReachabilityCheckedAt)
             preferences.remove(Keys.macReachabilityMessage)
+            preferences.remove(Keys.tlsSha256Fingerprint)
+            preferences.remove(Keys.pairedWifiSsid)
         }
     }
 
@@ -256,14 +295,41 @@ class AppConfigStore(private val context: Context) {
         }
     }
 
+    open suspend fun updateMacOutboundFileTransferState(
+        pendingFiles: List<MacOutboundFileUi>? = null,
+        isChecking: Boolean? = null,
+        isReceiving: Boolean? = null,
+        status: String? = null,
+        clearStatus: Boolean = false,
+    ) {
+        context.dataStore.edit { preferences ->
+            pendingFiles?.let {
+                preferences[Keys.pendingMacOutboundFiles] = AppConfigCodecs.encodeMacOutboundFiles(it)
+            }
+            isChecking?.let {
+                preferences[Keys.isCheckingMacOutboundFiles] = it
+            }
+            isReceiving?.let {
+                preferences[Keys.isReceivingMacOutboundFile] = it
+            }
+            if (clearStatus) {
+                preferences.remove(Keys.macOutboundStatus)
+            } else if (status != null) {
+                preferences[Keys.macOutboundStatus] = status
+            }
+        }
+    }
+
 }
 
 private fun buildStableDeviceId(context: Context): String {
-    val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-        ?.takeIf { it.isNotBlank() && it != "9774d56d682e549c" }
+    val androidId = runCatching {
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    }.getOrNull()?.takeIf { it.isNotBlank() && it != "9774d56d682e549c" }
     val seed = androidId ?: UUID.randomUUID().toString()
+    val packageName = runCatching { context.packageName }.getOrDefault("unknown")
     val digest = MessageDigest.getInstance("SHA-256")
-        .digest("${context.packageName}|$seed".toByteArray(Charsets.UTF_8))
+        .digest("$packageName|$seed".toByteArray(Charsets.UTF_8))
         .joinToString(separator = "") { byte ->
             (byte.toInt() and 0xff).toString(16).padStart(2, '0')
         }

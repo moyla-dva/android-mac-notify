@@ -28,6 +28,7 @@ mac/dist/
 mac/**/.swiftpm/
 mac/**/*.dmg
 mac/**/*.zip
+mac/*.log
 
 # Design preview verification output
 design-previews/*-screenshot.png

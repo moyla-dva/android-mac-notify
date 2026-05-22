@@ -34,7 +34,8 @@ struct LocalPairingApprovalStoreTests {
             deviceToken: "token-1",
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
-            serverTime: 150
+            serverTime: 150,
+            tlsSha256Fingerprint: "fingerprint-test"
         )
         let approved = store.approve(requestId: "pair-1", registration: registration)
         let secondApprove = store.approve(requestId: "pair-1", registration: registration)

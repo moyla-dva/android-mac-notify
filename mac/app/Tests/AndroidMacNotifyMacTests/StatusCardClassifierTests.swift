@@ -37,4 +37,21 @@ struct StatusCardClassifierTests {
         #expect(card?.stage == .preparing)
         #expect(card?.title == "备餐中")
     }
+
+    @Test
+    func testMarketingDeliveryNoiseDoesNotCreateStatusCard() {
+        let card = StatusCardClassifier.cardState(
+            from: NotificationPayload(
+                appPackage: "com.sankuai.meituan.takeoutnew",
+                appName: "美团外卖",
+                title: "红包福利",
+                text: "外卖红包点击领取，限时优惠。",
+                notificationKey: "delivery-marketing"
+            ),
+            sourceEventId: "delivery-marketing",
+            updatedAt: 1
+        )
+
+        #expect(card == nil)
+    }
 }

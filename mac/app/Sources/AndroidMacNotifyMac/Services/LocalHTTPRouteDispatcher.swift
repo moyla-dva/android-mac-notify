@@ -15,6 +15,8 @@ enum LocalHTTPRoute: Equatable, Sendable {
     case outboxList
     case outboxDownload(fileId: String)
     case outboxAck(fileId: String)
+    case sseEvents
+    case websocket
     case notFound
 }
 
@@ -45,6 +47,10 @@ struct LocalHTTPRouteDispatcher: Sendable {
             return .sessionForget
         case ("GET", "/api/v1/session/status"):
             return .sessionStatus
+        case ("GET", "/api/v1/session/events"):
+            return .sseEvents
+        case ("GET", "/api/v1/session/ws"):
+            return .websocket
         case ("GET", "/api/v1/discovery"):
             return .discovery
         case ("POST", "/api/v1/share/text"):

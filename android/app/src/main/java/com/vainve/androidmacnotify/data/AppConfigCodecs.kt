@@ -10,6 +10,44 @@ internal object AppConfigCodecs {
         }.getOrDefault(MacReachabilityStatus.Unknown)
     }
 
+    fun encodeMacOutboundFiles(files: List<MacOutboundFileUi>): String {
+        val array = JSONArray()
+        files.forEach { file ->
+            array.put(
+                JSONObject()
+                    .put("id", file.id)
+                    .put("fileName", file.fileName)
+                    .put("size", file.size)
+                    .put("mimeType", file.mimeType.orEmpty())
+                    .put("createdAt", file.createdAt)
+            )
+        }
+        return array.toString()
+    }
+
+    fun decodeMacOutboundFiles(rawJson: String?): List<MacOutboundFileUi> {
+        if (rawJson.isNullOrBlank()) return emptyList()
+
+        return runCatching {
+            val array = JSONArray(rawJson)
+            val files = mutableListOf<MacOutboundFileUi>()
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val file = MacOutboundFileUi(
+                    id = item.optString("id"),
+                    fileName = item.optString("fileName"),
+                    size = item.optLong("size"),
+                    mimeType = item.optString("mimeType").takeIf { it.isNotBlank() },
+                    createdAt = item.optLong("createdAt"),
+                )
+                if (file.id.isNotBlank() && file.fileName.isNotBlank()) {
+                    files.add(file)
+                }
+            }
+            files
+        }.getOrDefault(emptyList())
+    }
+
     fun encodePendingNotificationEvents(events: List<PendingNotificationEvent>): String {
         val array = JSONArray()
         events.forEach { event ->

@@ -19,8 +19,12 @@ struct StatusMenuView: View {
         VStack(alignment: .leading, spacing: 0) {
             MenuHeader(appState: appState)
                 .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
+                .padding(.top, 18)
+                .padding(.bottom, 12)
+
+            DottedDivider()
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
 
             ScrollView {
                 menuContent
@@ -28,13 +32,12 @@ struct StatusMenuView: View {
                     .padding(.bottom, 10)
             }
 
-            Divider()
-                .overlay(RelayMacTheme.border)
+            DottedDivider()
                 .padding(.horizontal, 16)
 
             footer
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.vertical, 12)
         }
         .frame(width: 348, height: 452)
         .background(RelayMacTheme.window)
@@ -65,57 +68,9 @@ struct StatusMenuView: View {
                 MenuQuietStateRow()
             }
 
-            if !appState.actionInboxNotifications.isEmpty {
-                MenuSection(title: "待处理动作", systemImage: "bolt.horizontal.circle") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(appState.actionInboxNotifications.prefix(3)), id: \.eventId) { summary in
-                            MenuNotificationRow(summary: summary, appState: appState)
-                            if summary.eventId != appState.actionInboxNotifications.prefix(3).last?.eventId {
-                                Divider()
-                                    .overlay(RelayMacTheme.border)
-                                    .padding(.leading, 38)
-                            }
-                        }
-
-                        let remainingCount = appState.actionInboxNotifications.count - 3
-                        if remainingCount > 0 {
-                            Divider()
-                                .overlay(RelayMacTheme.border)
-                                .padding(.leading, 38)
-                            Button {
-                                onShowMainWindow()
-                            } label: {
-                                Label("还有 \(remainingCount) 条待处理", systemImage: "arrow.right.circle")
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.borderless)
-                            .controlSize(.small)
-                            .help("打开接力记录查看全部待处理动作")
-                        }
-                    }
-                }
-            }
-
-            if hasFileExchangeContent {
-                MenuSection(title: "文件交接", systemImage: "arrow.left.arrow.right") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        SharedFileReceiveInlineCardView(appState: appState)
-
-                        if appState.sharedFileReceiveStatus != nil && !appState.pendingOutboundFiles.isEmpty {
-                            Divider()
-                                .overlay(RelayMacTheme.border)
-                                .padding(.leading, 38)
-                        }
-
-                        ForEach(Array(appState.pendingOutboundFiles.prefix(2).enumerated()), id: \.element.id) { index, file in
-                            MenuOutboundFileRow(file: file)
-                            if index < min(appState.pendingOutboundFiles.count, 2) - 1 {
-                                Divider()
-                                    .overlay(RelayMacTheme.border)
-                                    .padding(.leading, 38)
-                            }
-                        }
-                    }
+            if appState.statusCard != nil {
+                MenuSection(title: "状态卡片", systemImage: "timer") {
+                    StatusInlineCardView(appState: appState)
                 }
             }
 
@@ -128,38 +83,83 @@ struct StatusMenuView: View {
                     }
                 }
             }
+
+            if hasFileExchangeContent {
+                MenuSection(title: "文件交接", systemImage: "arrow.left.arrow.right") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SharedFileReceiveInlineCardView(appState: appState)
+
+                        if appState.sharedFileReceiveStatus != nil && !appState.pendingOutboundFiles.isEmpty {
+                            DottedDivider()
+                        }
+
+                        ForEach(Array(appState.pendingOutboundFiles.prefix(2).enumerated()), id: \.element.id) { index, file in
+                            MenuOutboundFileRow(file: file)
+                            if index < min(appState.pendingOutboundFiles.count, 2) - 1 {
+                                DottedDivider()
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !appState.actionInboxNotifications.isEmpty {
+                MenuSection(title: "待处理动作", systemImage: "bolt.horizontal.circle") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(appState.actionInboxNotifications.prefix(3)), id: \.eventId) { summary in
+                            MenuNotificationRow(summary: summary, appState: appState)
+                            if summary.eventId != appState.actionInboxNotifications.prefix(3).last?.eventId {
+                                DottedDivider()
+                            }
+                        }
+
+                        let remainingCount = appState.actionInboxNotifications.count - 3
+                        if remainingCount > 0 {
+                            DottedDivider()
+                            Button {
+                                onShowMainWindow()
+                            } label: {
+                                HStack {
+                                    Text("还有 \(remainingCount) 条待处理")
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                }
+                                .foregroundStyle(RelayMacTheme.accent)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                            }
+                            .buttonStyle(.plain)
+                            .help("打开接力记录查看全部待处理动作")
+                        }
+                    }
+                }
+            }
         }
     }
 
     private var footer: some View {
         HStack {
             Button {
-                onShowMainWindow()
+                appState.toggleReceiverPause()
             } label: {
-                Text("查看历史记录")
+                Text(appState.isReceiverPaused ? "RESUME RELAY" : "PAUSE RELAY")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(RelayMacTheme.mutedText)
             }
-            .help("打开接力记录")
+            .buttonStyle(.plain)
 
             Spacer()
 
-            HStack(spacing: 8) {
-                Text("⌘K")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(RelayMacTheme.mutedText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(RelayMacTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 6))
-
-                Button {
-                    onShowSettings()
-                } label: {
-                    Text("设置")
-                }
+            Button {
+                onShowMainWindow()
+            } label: {
+                Text("OPEN LEDGER ↗")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(RelayMacTheme.accent)
             }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.borderless)
-        .font(.caption2.monospaced().weight(.semibold))
-        .foregroundStyle(RelayMacTheme.secondaryText)
     }
 
     private var hasFileExchangeContent: Bool {
@@ -170,6 +170,7 @@ struct StatusMenuView: View {
     private var isMenuQuiet: Bool {
         appState.actionFeedbackMessage == nil &&
             appState.lastError == nil &&
+            appState.statusCard == nil &&
             appState.actionInboxNotifications.isEmpty &&
             !hasFileExchangeContent &&
             appState.pendingPairingRequests.isEmpty
@@ -198,5 +199,24 @@ private struct MenuQuietStateRow: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(RelayMacTheme.border, lineWidth: 1)
         )
+    }
+}
+
+private struct DottedDivider: View {
+    var body: some View {
+        Line()
+            .stroke(style: StrokeStyle(lineWidth: 1, dash: [2]))
+            .foregroundStyle(RelayMacTheme.borderStrong)
+            .frame(height: 1)
+            .opacity(0.6)
+    }
+}
+
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: 0))
+        path.addLine(to: CGPoint(x: rect.width, y: 0))
+        return path
     }
 }

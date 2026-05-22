@@ -7,6 +7,7 @@ import com.vainve.androidmacnotify.network.isMacReceiverPaused
 import com.vainve.androidmacnotify.network.isPermanentRelayAuthFailure
 import com.vainve.androidmacnotify.network.toRelayStatusMessage
 import com.vainve.androidmacnotify.ui.PairingUiState
+import com.vainve.androidmacnotify.ui.relayConnectionTargetOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,11 +27,13 @@ internal class RelayStateCoordinator(
             updateState {
                 it.copy(
                     relayEnabled = enabled,
-                    registrationStatus = if (enabled) {
-                        "已恢复接力"
-                    } else {
-                        "已暂停接力"
-                    },
+                    registration = it.registration.copy(
+                        status = if (enabled) {
+                            "已恢复接力"
+                        } else {
+                            "已暂停接力"
+                        },
+                    ),
                 )
             }
             syncRelayStateWithMac(snapshot = snapshot, enabled = enabled)
@@ -38,34 +41,28 @@ internal class RelayStateCoordinator(
     }
 
     fun notifyMacBeforeForget(snapshot: PairingUiState) {
-        val port = snapshot.port.toIntOrNull() ?: return
-        val deviceToken = snapshot.deviceToken.takeIf { it.isNotBlank() } ?: return
-        val host = snapshot.host.takeIf { it.isNotBlank() } ?: return
-        val deviceId = snapshot.deviceId.takeIf { it.isNotBlank() } ?: return
+        val target = snapshot.relayConnectionTargetOrNull() ?: return
 
         scope.launch(Dispatchers.IO) {
             relayApi.forgetSession(
-                host = host,
-                port = port,
-                deviceToken = deviceToken,
-                deviceId = deviceId,
+                host = target.host,
+                port = target.port,
+                deviceToken = target.deviceToken,
+                deviceId = target.deviceId,
             )
         }
     }
 
     private suspend fun syncRelayStateWithMac(snapshot: PairingUiState, enabled: Boolean) {
-        val port = snapshot.port.toIntOrNull() ?: return
-        val deviceToken = snapshot.deviceToken.takeIf { it.isNotBlank() } ?: return
-        val host = snapshot.host.takeIf { it.isNotBlank() } ?: return
-        val deviceId = snapshot.deviceId.takeIf { it.isNotBlank() } ?: return
+        val target = snapshot.relayConnectionTargetOrNull() ?: return
         val relayState = if (enabled) "active" else "paused"
 
         val result = withContext(Dispatchers.IO) {
             relayApi.updateRelayState(
-                host = host,
-                port = port,
-                deviceToken = deviceToken,
-                deviceId = deviceId,
+                host = target.host,
+                port = target.port,
+                deviceToken = target.deviceToken,
+                deviceId = target.deviceId,
                 relayState = relayState,
             )
         }
@@ -91,11 +88,13 @@ internal class RelayStateCoordinator(
                     current
                 } else {
                     current.copy(
-                        registrationStatus = if (enabled) {
-                            "已恢复接力，Mac 状态同步失败"
-                        } else {
-                            "已暂停接力，Mac 状态同步失败"
-                        },
+                        registration = current.registration.copy(
+                            status = if (enabled) {
+                                "已恢复接力，Mac 状态同步失败"
+                            } else {
+                                "已暂停接力，Mac 状态同步失败"
+                            },
+                        ),
                     )
                 }
             }

@@ -33,7 +33,7 @@ final class AppState: ObservableObject {
 
     private static let maxStatusCardHistoryCount = 20
     private static let sharedFileSaveDirectoryDefaultsKey = "sharedFileSaveDirectoryPath"
-    private static let networkUnavailableErrorMessage = "当前网络不可用"
+    static let networkUnavailableErrorMessage = "当前网络不可用"
 
     private let localServer: LocalServer
     private let localServerLifecycleController: AppLocalServerLifecycleController
@@ -125,14 +125,18 @@ final class AppState: ObservableObject {
     }
 
     func startLocalServer() {
-        lastError = nil
-        currentHost = NetworkAddressResolver.preferredIPv4Address() ?? currentHost
+        apply(
+            localServerStartProjection: AppLocalServerRuntimeProjector.startRequested(
+                resolvedHost: NetworkAddressResolver.preferredIPv4Address(),
+                currentHost: currentHost
+            )
+        )
 
         localServerLifecycleController.start(
             host: currentHost,
             port: currentPort,
             onSuccess: { [weak self] snapshot in
-                self?.isReceiverPaused = false
+                self?.apply(localServerStartedProjection: AppLocalServerRuntimeProjector.started())
                 self?.apply(snapshot: snapshot)
             },
             onFailure: { [weak self] message in
@@ -154,11 +158,7 @@ final class AppState: ObservableObject {
 
         localServerLifecycleController.setReceiverPaused(true) { [weak self] _ in
             guard let self else { return }
-            self.isReceiverPaused = true
-            if let pairedDeviceName {
-                self.connectionState = .macReceiverPaused(deviceName: pairedDeviceName)
-            }
-            self.actionFeedbackMessage = "Mac 已暂停接收"
+            self.apply(receiverPauseProjection: AppReceiverPauseProjector.paused(pairedDeviceName: self.pairedDeviceName))
             self.writeDiagnosticState()
         }
     }
@@ -171,8 +171,7 @@ final class AppState: ObservableObject {
 
         localServerLifecycleController.setReceiverPaused(false) { [weak self] _ in
             guard let self else { return }
-            self.isReceiverPaused = false
-            self.actionFeedbackMessage = "Mac 已恢复接收"
+            self.apply(receiverPauseProjection: AppReceiverPauseProjector.resumed())
             self.refreshConnectionFreshness()
             self.writeDiagnosticState()
         }
@@ -187,14 +186,15 @@ final class AppState: ObservableObject {
     }
 
     private func setSharedFileSaveDirectoryURL(_ directoryURL: URL?) {
-        sharedFileSaveDirectoryPath = sharedFileCommandController.storeSaveDirectory(
+        let storedPath = sharedFileCommandController.storeSaveDirectory(
             directoryURL,
             defaultsKey: Self.sharedFileSaveDirectoryDefaultsKey
         )
+        let projection = AppSharedFileSaveDirectoryProjector.updated(storedPath: storedPath)
+        apply(sharedFileSaveDirectoryProjection: projection)
         Task {
-            await localServer.setSharedFileDirectoryURL(directoryURL?.standardizedFileURL)
+            await localServer.setSharedFileDirectoryURL(projection.serverDirectoryURL)
         }
-        actionFeedbackMessage = directoryURL == nil ? "已恢复默认保存位置" : "已更新文件保存位置"
         writeDiagnosticState()
     }
 
@@ -207,21 +207,9 @@ final class AppState: ObservableObject {
     func resetPairing() {
         Task {
             let snapshot = await localServer.resetPairing()
-            pairedDeviceName = nil
-            notificationsReceived = 0
-            lastNotificationSummary = nil
-            recentNotifications = []
-            transientNotifications = []
-            registeredDevices = []
-            pendingPairingRequests = []
-            dismissStatusCard()
-            sharedFileReceiveStatus = nil
-            pendingOutboundFiles = []
+            apply(pairingResetProjection: AppPairingResetProjector.reset())
+            statusCardPanelPresenter.dismiss()
             pairingApprovalPresenter.reset()
-            transientActionSummaries = [:]
-            actionFeedbackMessage = nil
-            lastActionResult = nil
-            actionResultsById = [:]
             await clearPersistedActionResults()
             if let snapshot {
                 apply(snapshot: snapshot)
@@ -305,6 +293,20 @@ final class AppState: ObservableObject {
         writeDiagnosticState()
     }
 
+    private func apply(localServerStartProjection projection: AppLocalServerStartProjection) {
+        currentHost = projection.currentHost
+        lastError = projection.lastError
+    }
+
+    private func apply(localServerStartedProjection projection: AppLocalServerStartedProjection) {
+        isReceiverPaused = projection.isReceiverPaused
+    }
+
+    private func apply(sharedFileSaveDirectoryProjection projection: AppSharedFileSaveDirectoryProjection) {
+        sharedFileSaveDirectoryPath = projection.sharedFileSaveDirectoryPath
+        actionFeedbackMessage = projection.actionFeedbackMessage
+    }
+
     private func apply(localServerSnapshotProjection projection: AppLocalServerSnapshotProjection) {
         currentHost = projection.currentHost
         currentPort = projection.currentPort
@@ -336,6 +338,11 @@ final class AppState: ObservableObject {
         lastError = projection.lastError
         serverStatus = projection.serverStatus
         connectionState = projection.connectionState
+    }
+
+    private func apply(localServerRestartSucceededProjection projection: AppLocalServerRestartSucceededProjection) {
+        isReceiverPaused = projection.isReceiverPaused
+        lastError = projection.lastError
     }
 
     func apply(deviceSessionProjection projection: AppDeviceSessionProjection) {
@@ -382,12 +389,52 @@ final class AppState: ObservableObject {
         actionFeedbackMessage = projection.actionFeedbackMessage
     }
 
+    func apply(actionResultProjection projection: AppActionResultProjection) {
+        actionResultsById = projection.actionResultsById
+        lastActionResult = projection.lastActionResult
+        actionFeedbackMessage = projection.actionFeedbackMessage
+    }
+
+    private func apply(receiverPauseProjection projection: AppReceiverPauseProjection) {
+        isReceiverPaused = projection.isReceiverPaused
+        if let connectionState = projection.connectionState {
+            self.connectionState = connectionState
+        }
+        if let actionFeedbackMessage = projection.actionFeedbackMessage {
+            self.actionFeedbackMessage = actionFeedbackMessage
+        }
+    }
+
+    private func apply(pairingResetProjection projection: AppPairingResetProjection) {
+        pairedDeviceName = projection.pairedDeviceName
+        notificationsReceived = projection.notificationsReceived
+        lastNotificationSummary = projection.lastNotificationSummary
+        recentNotifications = projection.recentNotifications
+        transientNotifications = projection.transientNotifications
+        registeredDevices = projection.registeredDevices
+        pendingPairingRequests = projection.pendingPairingRequests
+        statusCard = projection.statusCard
+        sharedFileReceiveStatus = projection.sharedFileReceiveStatus
+        pendingOutboundFiles = projection.pendingOutboundFiles
+        transientActionSummaries = projection.transientActionSummaries
+        actionFeedbackMessage = projection.actionFeedbackMessage
+        lastActionResult = projection.lastActionResult
+        actionResultsById = projection.actionResultsById
+        connectionState = projection.connectionState
+    }
+
     private func apply(commandResult result: AppCommandResult) {
-        actionFeedbackMessage = result.feedbackMessage
-        if let errorMessage = result.errorMessage {
+        let projection = AppCommandResultProjector.project(result)
+        apply(commandResultProjection: projection)
+        if let completedCommandResult = projection.completedCommandResult {
+            commandCompletedSubject.send(completedCommandResult)
+        }
+    }
+
+    private func apply(commandResultProjection projection: AppCommandResultProjection) {
+        actionFeedbackMessage = projection.actionFeedbackMessage
+        if let errorMessage = projection.errorMessage {
             lastError = errorMessage
-        } else {
-            commandCompletedSubject.send(result)
         }
     }
 
@@ -400,10 +447,6 @@ final class AppState: ObservableObject {
     }
 
     func updateStatusCardIfNeeded(from summary: LocalNotificationSummary) {
-        guard AppFeatureFlags.statusCardRoutingEnabled else {
-            return
-        }
-
         guard let card = StatusCardClassifier.cardState(from: summary) else {
             return
         }
@@ -467,34 +510,55 @@ final class AppState: ObservableObject {
     }
 
     private func handleNetworkPathUpdate(isSatisfied: Bool) {
-        guard isSatisfied else {
-            lastError = Self.networkUnavailableErrorMessage
-            connectionState = .networkUnavailable
-            writeDiagnosticState()
-            return
-        }
+        let projection = AppNetworkPathProjector.project(
+            isSatisfied: isSatisfied,
+            resolvedHost: NetworkAddressResolver.preferredIPv4Address(),
+            currentHost: currentHost,
+            serverStatus: serverStatus,
+            connectionState: connectionState,
+            lastError: lastError,
+            networkUnavailableMessage: Self.networkUnavailableErrorMessage
+        )
+        apply(networkPathProjection: projection)
 
-        let clearedNetworkError = clearNetworkUnavailableErrorIfNeeded()
-        let resolvedHost = NetworkAddressResolver.preferredIPv4Address() ?? currentHost
-        if resolvedHost != currentHost {
-            currentHost = resolvedHost
-            if case .running = serverStatus {
-                restartLocalServerForNetworkChange(host: resolvedHost)
-            }
-        } else if case .networkUnavailable = connectionState {
+        if let restartHost = projection.restartHost {
+            restartLocalServerForNetworkChange(host: restartHost)
+        } else if projection.shouldRefreshConnectionFreshness {
             refreshConnectionFreshness()
-        } else if clearedNetworkError {
+        } else if projection.shouldWriteDiagnosticState {
             writeDiagnosticState()
         }
     }
 
     @discardableResult
     func clearNetworkUnavailableErrorIfNeeded() -> Bool {
-        guard lastError == Self.networkUnavailableErrorMessage else {
-            return false
+        let projection = AppNetworkPathProjector.clearNetworkUnavailableError(
+            lastError: lastError,
+            networkUnavailableMessage: Self.networkUnavailableErrorMessage
+        )
+        lastError = projection.lastError
+        return projection.didClear
+    }
+
+    private func apply(networkPathProjection projection: AppNetworkPathProjection) {
+        currentHost = projection.currentHost
+        lastError = projection.lastError
+        connectionState = projection.connectionState
+    }
+
+    private func apply(connectionFreshnessProjection projection: AppConnectionFreshnessProjection) {
+        guard projection.shouldWriteDiagnosticState else {
+            return
         }
-        lastError = nil
-        return true
+        pairedDeviceName = projection.pairedDeviceName
+        connectionState = projection.connectionState
+    }
+
+    func apply(pairedDeviceActivityProjection projection: AppPairedDeviceActivityProjection) {
+        if let connectionState = projection.connectionState {
+            self.connectionState = connectionState
+        }
+        lastError = projection.lastError
     }
 
     private func restartLocalServerForNetworkChange(host: String) {
@@ -505,12 +569,19 @@ final class AppState: ObservableObject {
             shouldRestorePaused: shouldRestorePaused,
             onSuccess: { [weak self] snapshot in
                 guard let self else { return }
-                self.isReceiverPaused = shouldRestorePaused
+                self.apply(
+                    localServerRestartSucceededProjection: AppLocalServerRuntimeProjector.restartSucceeded(
+                        shouldRestorePaused: shouldRestorePaused
+                    )
+                )
                 self.apply(snapshot: snapshot)
-                if shouldRestorePaused, let pairedDeviceName = self.pairedDeviceName {
-                    self.connectionState = .macReceiverPaused(deviceName: pairedDeviceName)
+                if shouldRestorePaused {
+                    self.apply(
+                        receiverPauseProjection: AppReceiverPauseProjector.restoredAfterRestart(
+                            pairedDeviceName: self.pairedDeviceName
+                        )
+                    )
                 }
-                self.lastError = nil
                 self.writeDiagnosticState()
             },
             onFailure: { [weak self] message in
@@ -523,21 +594,19 @@ final class AppState: ObservableObject {
         guard case .running = serverStatus else {
             return
         }
-        let projection = connectionStateProjector.project(
+        let connectionProjection = connectionStateProjector.project(
             devices: registeredDevices,
             isReceiverPaused: isReceiverPaused,
             now: nowMillis()
         )
-        if projection.connectionState != connectionState || projection.pairedDeviceName != pairedDeviceName {
-            pairedDeviceName = projection.pairedDeviceName
-            connectionState = projection.connectionState
+        let projection = AppConnectionFreshnessProjector.project(
+            nextConnection: connectionProjection,
+            currentPairedDeviceName: pairedDeviceName,
+            currentConnectionState: connectionState
+        )
+        apply(connectionFreshnessProjection: projection)
+        if projection.shouldWriteDiagnosticState {
             writeDiagnosticState()
-        }
-    }
-
-    func markConnectedIfPairedDeviceExists() {
-        if let pairedDeviceName {
-            connectionState = .connected(deviceName: pairedDeviceName)
         }
     }
 

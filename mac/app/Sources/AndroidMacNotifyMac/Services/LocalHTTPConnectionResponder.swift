@@ -52,7 +52,9 @@ struct LocalHTTPConnectionResponder: Sendable {
     }
 
     func cancel(_ connection: NWConnection) {
-        connection.cancel()
+        connection.send(content: nil, isComplete: true, completion: .contentProcessed { _ in
+            connection.cancel()
+        })
     }
 
     func response(for error: Error) -> HTTPResponse? {

@@ -224,12 +224,12 @@ fun ManualConnectionSection(
 
                 Button(
                     onClick = onRegister,
-                    enabled = !uiState.isRegistering,
+                    enabled = !uiState.registration.isRegistering,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp),
                 ) {
-                    Text(if (uiState.isRegistering) "等待确认..." else "请求确认")
+                    Text(if (uiState.registration.isRegistering) "等待确认..." else "请求确认")
                 }
 
                 FilledTonalButton(

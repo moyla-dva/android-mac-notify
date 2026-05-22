@@ -14,10 +14,11 @@ enum class AndroidNotificationRelayDecisionReason {
     EmptyContent,
     OngoingSystemState,
     RelayActionSignal,
-    OrdinaryImWithoutHandoff,
+    NativeMacDuplicate,
     HighConfidenceNoise,
     SystemNoise,
     NoExecutableRelayAction,
+    RelaxedCategoryRelay,
 }
 
 data class AndroidNotificationRelayDecision(
@@ -47,11 +48,14 @@ object AndroidNotificationRelayGate {
         if (isSystemNoise(input.category, combined)) {
             return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.SystemNoise)
         }
-        if (hasMacExecutableLink(combined)) {
-            return AndroidNotificationRelayDecision(true, AndroidNotificationRelayDecisionReason.RelayActionSignal)
+        if (isNativeMacDuplicatePackage(packageName)) {
+            return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.NativeMacDuplicate)
         }
         if (isKnownImPackage(packageName)) {
-            return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.OrdinaryImWithoutHandoff)
+            return AndroidNotificationRelayDecision(true, AndroidNotificationRelayDecisionReason.RelaxedCategoryRelay)
+        }
+        if (isDeliveryPackage(packageName)) {
+            return AndroidNotificationRelayDecision(true, AndroidNotificationRelayDecisionReason.RelaxedCategoryRelay)
         }
 
         return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.NoExecutableRelayAction)
@@ -75,12 +79,12 @@ object AndroidNotificationRelayGate {
             hasKeywordAndCodeInSameField(codeSearchTitle)
     }
 
-    private fun hasMacExecutableLink(value: String): Boolean {
-        return urlRegex.containsMatchIn(value)
-    }
-
     private fun isKnownImPackage(packageName: String): Boolean {
         return knownImPackages.any { packageName == it || packageName.startsWith("$it.") }
+    }
+
+    private fun isNativeMacDuplicatePackage(packageName: String): Boolean {
+        return nativeMacDuplicatePackages.any { packageName == it || packageName.startsWith("$it.") }
     }
 
     private fun isHighConfidenceNoise(packageName: String, value: String): Boolean {
@@ -104,7 +108,7 @@ object AndroidNotificationRelayGate {
         }
         if (!noisyCategory) return false
 
-        return systemNoiseKeywords.any(value::contains) || !verificationKeywordRegex.containsMatchIn(value) && !hasMacExecutableLink(value)
+        return systemNoiseKeywords.any(value::contains) || !verificationKeywordRegex.containsMatchIn(value)
     }
 
     private fun hasCodeAfterKeyword(value: String): Boolean {
@@ -166,7 +170,6 @@ object AndroidNotificationRelayGate {
     private val systemNoiseKeywords = listOf("正在运行", "正在播放", "下载中", "上传中", "同步中", "剩余", "电量", "vpn")
 
     private val knownImPackages = listOf(
-        "com.tencent.mm",
         "com.tencent.mobileqq",
         "com.tencent.tim",
         "org.telegram.messenger",
@@ -175,6 +178,9 @@ object AndroidNotificationRelayGate {
         "com.alibaba.android.rimet",
         "com.tencent.wework",
         "com.ss.android.lark",
+    )
+    private val nativeMacDuplicatePackages = listOf(
+        "com.tencent.mm",
     )
     private val lowValueContentPackages = listOf(
         "com.taobao.taobao",
@@ -200,4 +206,17 @@ object AndroidNotificationRelayGate {
         "com.xunmeng.pinduoduo",
         "com.eg.android.alipaygphone",
     )
+    private val deliveryPackages = listOf(
+        "com.sankuai.meituan",
+        "com.sankuai.meituan.takeoutnew",
+        "me.ele",
+        "com.taobao.taobao",
+        "com.jingdong.app.mall",
+        "com.xunmeng.pinduoduo",
+        "com.eg.android.alipaygphone",
+    )
+
+    private fun isDeliveryPackage(packageName: String): Boolean {
+        return deliveryPackages.any { packageName == it || packageName.startsWith("$it.") }
+    }
 }

@@ -3,7 +3,6 @@ package com.vainve.androidmacnotify.network
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 data class MacDiscoveryResult(
     val serviceName: String = "",
@@ -13,39 +12,62 @@ data class MacDiscoveryResult(
     val macDisplayName: String,
     val host: String,
     val port: Int,
+    val tlsSha256Fingerprint: String? = null,
 )
 
 class DiscoveryApi(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(2, TimeUnit.SECONDS)
-        .build(),
+    private val client: OkHttpClient = LocalNetworkClientHelper.createUnsafeClient(2),
 ) {
     fun fetchDiscovery(
         host: String,
         port: Int,
     ): Result<MacDiscoveryResult> {
+        val httpAttempt = runCatching {
+            fetchDiscoveryFromUrl(
+                url = localHttpUrl(host, port, "/api/v1/discovery", tlsSha256Fingerprint = null),
+                host = host,
+                port = port,
+            )
+        }
+        if (httpAttempt.isSuccess) return httpAttempt
+
         return runCatching {
-            val request = Request.Builder()
-                .url("http://${hostForUrl(host)}:$port/api/v1/discovery")
-                .get()
-                .build()
+            fetchDiscoveryFromUrl(
+                url = localHttpUrl(host, port, "/api/v1/discovery", tlsSha256Fingerprint = "tls"),
+                host = host,
+                port = port,
+            )
+        }.recoverCatching {
+            throw httpAttempt.exceptionOrNull() ?: it
+        }
+    }
 
-            client.newCall(request).execute().use { response ->
-                val responseBody = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    error("Discovery failed (${response.code}): $responseBody")
-                }
+    private fun fetchDiscoveryFromUrl(
+        url: String,
+        host: String,
+        port: Int,
+    ): MacDiscoveryResult {
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .build()
 
-                val json = JSONObject(responseBody)
-                MacDiscoveryResult(
-                    protocolVersion = json.optInt("protocolVersion", 1),
-                    serviceType = json.optString("serviceType"),
-                    macDeviceId = json.getString("macDeviceId"),
-                    macDisplayName = json.getString("macDisplayName"),
-                    host = host,
-                    port = json.optInt("port", port),
-                )
+        return client.newCall(request).execute().use { response ->
+            val responseBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                error("Discovery failed (${response.code}): $responseBody")
             }
+
+            val json = JSONObject(responseBody)
+            MacDiscoveryResult(
+                protocolVersion = json.optInt("protocolVersion", 1),
+                serviceType = json.optString("serviceType"),
+                macDeviceId = json.getString("macDeviceId"),
+                macDisplayName = json.getString("macDisplayName"),
+                host = host,
+                port = json.optInt("port", port),
+                tlsSha256Fingerprint = json.optString("tlsSha256Fingerprint").ifBlank { null },
+            )
         }
     }
 }

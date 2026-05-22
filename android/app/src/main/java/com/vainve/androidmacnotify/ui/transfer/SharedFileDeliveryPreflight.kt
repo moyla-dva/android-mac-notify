@@ -1,6 +1,7 @@
 package com.vainve.androidmacnotify.ui.transfer
 
 import com.vainve.androidmacnotify.ui.PairingUiState
+import com.vainve.androidmacnotify.ui.relayConnectionTargetOrNull
 
 internal data class SharedFileDeliveryTarget(
     val host: String,
@@ -19,13 +20,13 @@ internal sealed class SharedFileDeliveryPreflightResult {
 
 internal object SharedFileDeliveryPreflight {
     fun check(snapshot: PairingUiState): SharedFileDeliveryPreflightResult {
-        val port = snapshot.port.toIntOrNull()
+        val relayTarget = snapshot.relayConnectionTargetOrNull()
         return when {
             !snapshot.relayEnabled -> SharedFileDeliveryPreflightResult.Failed(
                 message = "手机端已暂停接力，恢复后再投递文件",
                 canRetry = true,
             )
-            snapshot.host.isBlank() || port == null || snapshot.deviceToken.isBlank() -> {
+            relayTarget == null -> {
                 SharedFileDeliveryPreflightResult.Failed(
                     message = "请先连接并配对 Mac 后再投递文件",
                     canRetry = false,
@@ -33,10 +34,10 @@ internal object SharedFileDeliveryPreflight {
             }
             else -> SharedFileDeliveryPreflightResult.Ready(
                 target = SharedFileDeliveryTarget(
-                    host = snapshot.host.trim(),
-                    port = port,
-                    deviceToken = snapshot.deviceToken,
-                    deviceId = snapshot.deviceId,
+                    host = relayTarget.host,
+                    port = relayTarget.port,
+                    deviceToken = relayTarget.deviceToken,
+                    deviceId = relayTarget.deviceId,
                 )
             )
         }

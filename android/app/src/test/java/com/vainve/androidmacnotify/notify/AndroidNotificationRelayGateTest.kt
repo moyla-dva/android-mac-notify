@@ -44,7 +44,19 @@ class AndroidNotificationRelayGateTest {
     }
 
     @Test
-    fun ordinaryImWithoutHandoffSignalDoesNotRelay() {
+    fun ordinaryImWithoutHandoffSignalRelays() {
+        val decision = decide(
+            packageName = "org.telegram.messenger",
+            title = "朋友",
+            text = "今天晚上吃饭吗",
+        )
+
+        assertTrue(decision.shouldRelay)
+        assertEquals(AndroidNotificationRelayDecisionReason.RelaxedCategoryRelay, decision.reason)
+    }
+
+    @Test
+    fun weChatWithoutActionSignalDoesNotRelay() {
         val decision = decide(
             packageName = "com.tencent.mm",
             title = "朋友",
@@ -52,15 +64,27 @@ class AndroidNotificationRelayGateTest {
         )
 
         assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.OrdinaryImWithoutHandoff, decision.reason)
+        assertEquals(AndroidNotificationRelayDecisionReason.NativeMacDuplicate, decision.reason)
     }
 
     @Test
-    fun imLinkStillRelaysAsHandoffAction() {
+    fun weChatWithLinkDoesNotRelay() {
         val decision = decide(
             packageName = "com.tencent.mm",
             title = "朋友",
             text = "资料在 https://example.com/doc 这里",
+        )
+
+        assertFalse(decision.shouldRelay)
+        assertEquals(AndroidNotificationRelayDecisionReason.NativeMacDuplicate, decision.reason)
+    }
+
+    @Test
+    fun weChatVerificationCodeStillRelays() {
+        val decision = decide(
+            packageName = "com.tencent.mm",
+            title = "微信安全中心",
+            text = "验证码 846213，用于登录确认。",
         )
 
         assertTrue(decision.shouldRelay)
@@ -68,39 +92,15 @@ class AndroidNotificationRelayGateTest {
     }
 
     @Test
-    fun selfHandoffImWithoutLinkOrCodeDoesNotRelay() {
-        val decision = decide(
-            packageName = "com.tencent.mm",
-            title = "文件传输助手",
-            text = "这段文字等下在 Mac 上用",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.OrdinaryImWithoutHandoff, decision.reason)
-    }
-
-    @Test
-    fun selfHandoffSignalInExpandedContextWithoutLinkOrCodeDoesNotRelay() {
-        val decision = decide(
-            packageName = "com.tencent.mm",
-            title = "微信",
-            text = "这段文字等下在 Mac 上用\n文件传输助手",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.OrdinaryImWithoutHandoff, decision.reason)
-    }
-
-    @Test
-    fun foodDeliveryStatusDoesNotRelayByDefault() {
+    fun foodDeliveryStatusRelays() {
         val decision = decide(
             packageName = "com.sankuai.meituan.takeoutnew",
             title = "美团外卖",
             text = "骑手正在配送，预计 10 分钟送达。",
         )
 
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.NoExecutableRelayAction, decision.reason)
+        assertTrue(decision.shouldRelay)
+        assertEquals(AndroidNotificationRelayDecisionReason.RelaxedCategoryRelay, decision.reason)
     }
 
     @Test
@@ -199,15 +199,15 @@ class AndroidNotificationRelayGateTest {
     }
 
     @Test
-    fun unknownLinkRelaysAsMacExecutableAction() {
+    fun unknownLinkDoesNotRelay() {
         val decision = decide(
             packageName = "com.example.docs",
             title = "文档链接",
             text = "打开 https://example.com/docs 继续处理。",
         )
 
-        assertTrue(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.RelayActionSignal, decision.reason)
+        assertFalse(decision.shouldRelay)
+        assertEquals(AndroidNotificationRelayDecisionReason.NoExecutableRelayAction, decision.reason)
     }
 
     private fun decide(

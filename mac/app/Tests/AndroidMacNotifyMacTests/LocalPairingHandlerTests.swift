@@ -13,6 +13,7 @@ struct LocalPairingHandlerTests {
             approvalStore: &approvalStore,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 100,
             requestIdFactory: { "pair-1" }
         )
@@ -21,6 +22,7 @@ struct LocalPairingHandlerTests {
             approvalStore: &approvalStore,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 120,
             requestIdFactory: { "pair-2" }
         )
@@ -48,7 +50,8 @@ struct LocalPairingHandlerTests {
             deviceToken: "token-1",
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
-            serverTime: 200
+            serverTime: 200,
+            tlsSha256Fingerprint: "fingerprint-test"
         )
         _ = approvalStore.approve(requestId: "pair-1", registration: registration)
 
@@ -58,11 +61,12 @@ struct LocalPairingHandlerTests {
             approvalStore: &approvalStore,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 300
         )
         let response = try decodePairing(PairApprovalStatusResponse.self, from: result.response)
 
-        #expect(response.status == .approved)
+        #expect(response.status == PairApprovalStatus.approved)
         #expect(response.registration?.deviceToken == "token-1")
         #expect(!result.shouldPersist)
         #expect(result.events.isEmpty)
@@ -81,6 +85,7 @@ struct LocalPairingHandlerTests {
             deviceRegistry: &registry,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 120,
             deviceTokenFactory: { "device-token" },
             pairingTokenFactory: { "pair-next" }
@@ -105,6 +110,7 @@ struct LocalPairingHandlerTests {
             deviceRegistry: &registry,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 120,
             deviceTokenFactory: { "device-token" },
             pairingTokenFactory: { "pair-next" }
@@ -137,6 +143,7 @@ struct LocalPairingHandlerTests {
             deviceRegistry: &registry,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 200,
             deviceTokenFactory: { "device-token" }
         )
@@ -145,8 +152,8 @@ struct LocalPairingHandlerTests {
         #expect(result.shouldPersist)
         #expect(approvalStore.record(for: "pair-1")?.registration?.deviceToken == "device-token")
         #expect(registry.device(withId: "android-test")?.deviceToken == "device-token")
-        #expect(result.events.map(\.pairingUpdatedId).contains("pair-1"))
-        #expect(result.events.map(\.registeredDeviceId).contains("android-test"))
+        #expect(result.events.map { $0.pairingUpdatedId }.contains("pair-1"))
+        #expect(result.events.map { $0.registeredDeviceId }.contains("android-test"))
     }
 
     @Test

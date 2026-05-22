@@ -1,5 +1,8 @@
 package com.vainve.androidmacnotify.ui.transfer
 
+import com.vainve.androidmacnotify.data.AppConfig
+import com.vainve.androidmacnotify.data.AppConfigStore
+import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.network.MacOutboundFile
 import com.vainve.androidmacnotify.network.MacOutboundFileDownload
@@ -84,10 +87,9 @@ class MacOutboundFileCoordinatorTest {
                 harness.savedFileNames += download.fileName
                 "/downloads/${download.fileName}"
             },
+            configStore = harness.configStore,
+            cacheDir = harness.tempDir,
             scope = scope,
-            readState = { harness.state },
-            updateState = { reducer -> harness.state = reducer(harness.state) },
-            onMacReachabilityChanged = harness::updateReachability,
         )
     }
 
@@ -99,12 +101,77 @@ class MacOutboundFileCoordinatorTest {
             deviceId = "android-device",
         ),
     ) {
+        val tempDir = java.io.File.createTempFile("amn_test_cache", "").parentFile!!
         var state = initialState
         val savedFileNames = mutableListOf<String>()
         val reachabilityUpdates = mutableListOf<Pair<MacReachabilityStatus, String?>>()
 
-        fun updateReachability(status: MacReachabilityStatus, message: String?) {
-            reachabilityUpdates += status to message
+        val configStore = object : AppConfigStore(android.content.ContextWrapper(null)) {
+            private val configFlowMutable = kotlinx.coroutines.flow.MutableStateFlow(
+                AppConfig(
+                    deviceId = state.deviceId,
+                    deviceDisplayName = state.deviceDisplayName,
+                    host = state.host,
+                    port = state.port.toIntOrNull() ?: 38471,
+                    pairingToken = state.pairingToken,
+                    deviceToken = state.deviceToken,
+                    macDeviceId = state.macDeviceId,
+                    macDisplayName = state.macDisplayName,
+                    relayEnabled = state.relayEnabled,
+                    notificationServiceLastActiveAt = state.notificationServiceLastActiveAt,
+                    macReachabilityStatus = state.macReachabilityStatus,
+                    macReachabilityCheckedAt = state.macReachabilityCheckedAt,
+                    macReachabilityMessage = state.macReachabilityMessage,
+                    pendingMacOutboundFiles = state.fileTransfer.pendingMacOutboundFiles,
+                    isCheckingMacOutboundFiles = state.fileTransfer.isCheckingMacOutboundFiles,
+                    isReceivingMacOutboundFile = state.fileTransfer.isReceivingMacOutboundFile,
+                    macOutboundStatus = state.fileTransfer.macOutboundStatus,
+                )
+            )
+
+            override val configFlow: kotlinx.coroutines.flow.Flow<AppConfig>
+                get() = configFlowMutable
+
+            override suspend fun updateMacReachability(
+                status: MacReachabilityStatus,
+                message: String?,
+                checkedAt: Long
+            ) {
+                reachabilityUpdates += status to message
+                state = state.copy(
+                    macReachabilityStatus = status,
+                    macReachabilityMessage = message,
+                    macReachabilityCheckedAt = checkedAt
+                )
+                configFlowMutable.value = configFlowMutable.value.copy(
+                    macReachabilityStatus = status,
+                    macReachabilityMessage = message,
+                    macReachabilityCheckedAt = checkedAt
+                )
+            }
+
+            override suspend fun updateMacOutboundFileTransferState(
+                pendingFiles: List<MacOutboundFileUi>?,
+                isChecking: Boolean?,
+                isReceiving: Boolean?,
+                status: String?,
+                clearStatus: Boolean
+            ) {
+                state = state.copy(
+                    fileTransfer = state.fileTransfer.copy(
+                        pendingMacOutboundFiles = pendingFiles ?: state.fileTransfer.pendingMacOutboundFiles,
+                        isCheckingMacOutboundFiles = isChecking ?: state.fileTransfer.isCheckingMacOutboundFiles,
+                        isReceivingMacOutboundFile = isReceiving ?: state.fileTransfer.isReceivingMacOutboundFile,
+                        macOutboundStatus = if (clearStatus) null else (status ?: state.fileTransfer.macOutboundStatus)
+                    )
+                )
+                configFlowMutable.value = configFlowMutable.value.copy(
+                    pendingMacOutboundFiles = pendingFiles ?: configFlowMutable.value.pendingMacOutboundFiles,
+                    isCheckingMacOutboundFiles = isChecking ?: configFlowMutable.value.isCheckingMacOutboundFiles,
+                    isReceivingMacOutboundFile = isReceiving ?: configFlowMutable.value.isReceivingMacOutboundFile,
+                    macOutboundStatus = if (clearStatus) null else (status ?: configFlowMutable.value.macOutboundStatus)
+                )
+            }
         }
     }
 
@@ -128,9 +195,12 @@ class MacOutboundFileCoordinatorTest {
             port: Int,
             deviceToken: String,
             file: MacOutboundFile,
+            cacheDir: java.io.File,
+            progressCallback: (bytesDownloaded: Long, totalBytes: Long) -> Unit,
             save: (MacOutboundFileDownload) -> String,
         ): Result<MacOutboundFileDownloadResult> {
             downloadedFileIds += file.id
+            progressCallback(file.size, file.size)
             val savedPath = save(
                 MacOutboundFileDownload(
                     fileId = file.id,

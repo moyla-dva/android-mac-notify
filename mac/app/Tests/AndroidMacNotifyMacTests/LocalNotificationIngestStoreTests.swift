@@ -62,6 +62,26 @@ struct LocalNotificationIngestStoreTests {
     }
 
     @Test
+    func testDeliveryNotificationRoutesToStatusCardAndHistory() {
+        var store = LocalNotificationIngestStore()
+        let payload = notificationPayload(
+            eventId: "event-delivery",
+            appPackage: "com.sankuai.meituan.takeoutnew",
+            appName: "美团外卖",
+            title: "美团外卖",
+            text: "骑手正在配送，预计 10 分钟送达。"
+        )
+
+        let result = store.ingest(payload: payload, receivedAt: 1_000)
+        let summary = result.acceptedSummary
+
+        #expect(summary?.ruleDecision.primarySurface == .statusCard)
+        #expect(summary?.ruleDecision.statusCardPolicy == .quietUpdate)
+        #expect(summary?.ruleDecision.reasonCodes.contains("delivery_status_update") == true)
+        #expect(store.storedSummaries.map(\.eventId) == ["event-delivery"])
+    }
+
+    @Test
     func testReplacePersistedSummariesRebuildsDedupIndex() {
         var store = LocalNotificationIngestStore()
         let payload = notificationPayload(

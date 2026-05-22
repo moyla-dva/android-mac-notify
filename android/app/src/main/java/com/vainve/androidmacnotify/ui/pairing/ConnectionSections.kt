@@ -36,15 +36,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.ui.PairingUiState
+import com.vainve.androidmacnotify.ui.displayTargetName
+import com.vainve.androidmacnotify.ui.isPaired
+import com.vainve.androidmacnotify.ui.isWaitingForMac
 
 @Composable
 fun ConnectionHero(
     uiState: PairingUiState,
     onSetRelayEnabled: (Boolean) -> Unit,
 ) {
-    val isPaired = uiState.deviceToken.isNotBlank()
-    val isWaitingForMac = uiState.isRegistering || uiState.pairingRequestId.isNotBlank()
-    val targetName = uiState.macDisplayName.ifBlank { uiState.host }.ifBlank { "附近的 Mac" }
+    val isPaired = uiState.isPaired
+    val isWaitingForMac = uiState.isWaitingForMac
+    val targetName = uiState.displayTargetName("附近的 Mac")
     val isPaused = isPaired && (!uiState.relayEnabled || uiState.macReachabilityStatus == MacReachabilityStatus.Paused)
     val isConnected = isPaired &&
         uiState.relayEnabled &&
@@ -358,12 +361,13 @@ fun NextStepCard(
     onOpenBatteryOptimizationSettings: () -> Unit,
     onRegister: () -> Unit,
 ) {
-    val isPaired = uiState.deviceToken.isNotBlank()
-    val isWaitingForMac = uiState.isRegistering || uiState.pairingRequestId.isNotBlank()
-    val targetName = uiState.macDisplayName.ifBlank { uiState.host }.ifBlank { "这台 Mac" }
+    val isPaired = uiState.isPaired
+    val isWaitingForMac = uiState.isWaitingForMac
+    val targetName = uiState.displayTargetName("这台 Mac")
+    val systemReliability = uiState.systemReliability
 
     when {
-        isPaired && uiState.relayEnabled && !uiState.notificationAccessEnabled -> {
+        isPaired && uiState.relayEnabled && !systemReliability.notificationAccessEnabled -> {
             ActionPromptCard(
                 icon = Icons.Filled.Notifications,
                 title = "还需要开启通知访问",
@@ -374,7 +378,7 @@ fun NextStepCard(
             )
         }
 
-        isPaired && uiState.relayEnabled && !uiState.postNotificationsGranted -> {
+        isPaired && uiState.relayEnabled && !systemReliability.postNotificationsGranted -> {
             ActionPromptCard(
                 icon = Icons.Filled.Notifications,
                 title = "允许显示接力状态",
@@ -385,7 +389,7 @@ fun NextStepCard(
             )
         }
 
-        isPaired && uiState.relayEnabled && !uiState.batteryOptimizationIgnored -> {
+        isPaired && uiState.relayEnabled && !systemReliability.batteryOptimizationIgnored -> {
             ActionPromptCard(
                 icon = Icons.Filled.CheckCircle,
                 title = "建议放行后台限制",

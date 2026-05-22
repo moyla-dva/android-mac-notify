@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vainve.androidmacnotify.ui.PairingUiState
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
+import com.vainve.androidmacnotify.ui.parsedPort
 
 @Composable
 fun DiscoverySection(
@@ -41,7 +42,8 @@ fun DiscoverySection(
     onSelectDiscoveredDevice: (DiscoveredMacDeviceUi) -> Unit,
     hostTextStyle: TextStyle = MaterialTheme.typography.labelLarge,
 ) {
-    val selectedPort = uiState.port.toIntOrNull()
+    val selectedPort = uiState.parsedPort
+    val discovery = uiState.discovery
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -78,10 +80,10 @@ fun DiscoverySection(
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(if (uiState.isDiscovering) "刷新中" else "刷新发现")
+                Text(if (discovery.isDiscovering) "刷新中" else "刷新发现")
             }
 
-            if (uiState.discoveredDevices.isEmpty()) {
+            if (discovery.discoveredDevices.isEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -115,14 +117,14 @@ fun DiscoverySection(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    uiState.discoveredDevices.forEachIndexed { index, device ->
+                    discovery.discoveredDevices.forEachIndexed { index, device ->
                         DiscoveredDeviceRow(
                             device = device,
                             isSelected = device.host == uiState.host && device.port == selectedPort,
                             onSelect = { onSelectDiscoveredDevice(device) },
                             hostTextStyle = hostTextStyle,
                         )
-                        if (index != uiState.discoveredDevices.lastIndex) {
+                        if (index != discovery.discoveredDevices.lastIndex) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()

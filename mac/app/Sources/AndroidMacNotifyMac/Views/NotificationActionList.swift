@@ -134,30 +134,31 @@ struct MenuActionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.caption2.monospaced().weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .foregroundStyle(foregroundColor.opacity(configuration.isPressed ? 0.86 : 1))
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .foregroundStyle(foregroundColor.opacity(configuration.isPressed ? 0.78 : 1.0))
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(backgroundColor.opacity(configuration.isPressed ? pressedOpacity : 1))
+                Capsule()
+                    .fill(backgroundColor.opacity(0.08))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 5)
+                Capsule()
                     .stroke(borderColor, lineWidth: 1)
             )
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
     }
 
     private var foregroundColor: Color {
         switch tone {
         case .amber:
-            return Color.black.opacity(0.82)
+            return RelayMacTheme.warning
         case .blue:
-            return Color.black.opacity(0.82)
+            return RelayMacTheme.action
         case .green:
-            return Color.black.opacity(0.82)
+            return RelayMacTheme.accent
         case .ghost:
-            return RelayMacTheme.primaryText
+            return RelayMacTheme.secondaryText
         }
     }
 
@@ -170,29 +171,20 @@ struct MenuActionButtonStyle: ButtonStyle {
         case .green:
             return RelayMacTheme.accent
         case .ghost:
-            return .clear
+            return RelayMacTheme.borderStrong
         }
     }
 
     private var borderColor: Color {
         switch tone {
         case .amber:
-            return RelayMacTheme.warning.opacity(0.34)
+            return RelayMacTheme.warning.opacity(0.35)
         case .blue:
-            return RelayMacTheme.action.opacity(0.4)
+            return RelayMacTheme.action.opacity(0.38)
         case .green:
-            return RelayMacTheme.accent.opacity(0.4)
+            return RelayMacTheme.accent.opacity(0.35)
         case .ghost:
             return RelayMacTheme.borderStrong
-        }
-    }
-
-    private var pressedOpacity: Double {
-        switch tone {
-        case .amber:
-            return 0.92
-        case .blue, .green, .ghost:
-            return 0.78
         }
     }
 }

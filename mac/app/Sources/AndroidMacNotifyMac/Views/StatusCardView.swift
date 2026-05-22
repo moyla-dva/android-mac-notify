@@ -34,31 +34,31 @@ private struct StatusCardContent: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: card.systemImageName)
-                    .font(.title3)
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(card.accentColor)
-                    .frame(width: 24, height: 24)
+                    .frame(width: 22, height: 22)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(card.title)
-                        .font(.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(RelayMacTheme.primaryText)
                     Text(card.appName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(RelayMacTheme.secondaryText)
                 }
 
                 Spacer()
 
                 if let etaText = card.etaText {
                     Text(etaText)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.caption.monospaced().weight(.semibold))
+                        .foregroundStyle(card.accentColor)
                 }
 
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(AnyButtonStyle(StatusCardDismissButtonStyle()))
                 .help("关闭状态卡片")
             }
 
@@ -66,21 +66,38 @@ private struct StatusCardContent: View {
                 .tint(card.accentColor)
 
             Text(card.detail)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .font(.caption)
+                .foregroundStyle(RelayMacTheme.secondaryText)
                 .lineLimit(2)
 
             Text("更新于 \(card.updatedDate, style: .time)")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(RelayMacTheme.mutedText)
         }
-        .padding(14)
-        .frame(width: isFloating ? 340 : nil, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .padding(12)
+        .frame(width: isFloating ? 320 : nil, alignment: .leading)
+        .background(isFloating ? RelayMacTheme.surfaceRaised : RelayMacTheme.surface, in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.secondary.opacity(0.18), lineWidth: 1)
+                .stroke(RelayMacTheme.borderStrong, lineWidth: 1)
         )
+    }
+}
+
+private struct StatusCardDismissButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption.weight(.semibold))
+            .frame(width: 20, height: 20)
+            .foregroundStyle(RelayMacTheme.secondaryText.opacity(configuration.isPressed ? 0.82 : 1))
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(RelayMacTheme.surfaceMuted.opacity(configuration.isPressed ? 0.72 : 1))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(RelayMacTheme.border, lineWidth: 1)
+            )
     }
 }
 
@@ -109,13 +126,13 @@ private extension StatusCardState {
     var accentColor: Color {
         switch stage {
         case .queued, .preparing:
-            return .blue
+            return RelayMacTheme.action
         case .handoff, .inProgress:
-            return .orange
+            return RelayMacTheme.warning
         case .completed:
-            return .green
+            return RelayMacTheme.success
         case .issue:
-            return .red
+            return RelayMacTheme.danger
         }
     }
 }

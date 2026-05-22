@@ -6,6 +6,7 @@ import com.vainve.androidmacnotify.network.HeartbeatRelayResponse
 import com.vainve.androidmacnotify.network.RelayApi
 import com.vainve.androidmacnotify.relay.MacReachabilityPolicy
 import com.vainve.androidmacnotify.ui.PairingUiState
+import com.vainve.androidmacnotify.ui.relayConnectionTargetOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,15 +71,12 @@ internal class MacReachabilityRefreshCoordinator(
     }
 
     private fun PairingUiState.toReachabilityTargetOrNull(): MacReachabilityRefreshTarget? {
-        val host = host.takeIf { it.isNotBlank() } ?: return null
-        val port = port.toIntOrNull() ?: return null
-        val deviceToken = deviceToken.takeIf { it.isNotBlank() } ?: return null
-        val deviceId = deviceId.takeIf { it.isNotBlank() } ?: return null
+        val target = relayConnectionTargetOrNull() ?: return null
         return MacReachabilityRefreshTarget(
-            host = host,
-            port = port,
-            deviceToken = deviceToken,
-            deviceId = deviceId,
+            host = target.host,
+            port = target.port,
+            deviceToken = target.deviceToken,
+            deviceId = target.deviceId,
             macDisplayName = macDisplayName,
         )
     }

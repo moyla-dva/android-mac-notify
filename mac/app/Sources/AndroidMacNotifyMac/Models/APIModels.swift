@@ -16,6 +16,7 @@ struct PairRegisterResponse: Codable, Sendable {
     let macDeviceId: String
     let macDisplayName: String
     let serverTime: Int64
+    let tlsSha256Fingerprint: String?
 }
 
 enum PairApprovalStatus: String, Codable, Equatable, Sendable {
@@ -45,6 +46,7 @@ struct PairApprovalStartResponse: Codable, Sendable {
     let expiresAt: Int64
     let serverTime: Int64
     let pollAfterMillis: Int
+    let tlsSha256Fingerprint: String?
 }
 
 struct PairApprovalStatusResponse: Codable, Sendable {
@@ -55,6 +57,7 @@ struct PairApprovalStatusResponse: Codable, Sendable {
     let serverTime: Int64
     let message: String?
     let registration: PairRegisterResponse?
+    let tlsSha256Fingerprint: String?
 }
 
 struct NotificationEventPayload: Codable, Sendable {
@@ -130,6 +133,7 @@ struct DiscoveryResponse: Codable, Sendable {
     let macDisplayName: String
     let port: Int
     let serverTime: Int64
+    let tlsSha256Fingerprint: String?
 }
 
 struct ShareTextRequest: Codable, Sendable {

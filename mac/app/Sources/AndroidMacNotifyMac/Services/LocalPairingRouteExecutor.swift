@@ -25,6 +25,7 @@ struct LocalPairingRouteExecutor: Sendable {
                 approvalStore: &routingState.pairingApprovalStore,
                 macDeviceId: macDeviceId,
                 macDisplayName: macDisplayName,
+                tlsSha256Fingerprint: routingState.tlsSha256Fingerprint,
                 now: now,
                 requestIdFactory: { runtime.generateToken(prefix: "pair_req") }
             )
@@ -43,6 +44,7 @@ struct LocalPairingRouteExecutor: Sendable {
             approvalStore: &routingState.pairingApprovalStore,
             macDeviceId: routingState.macDeviceId,
             macDisplayName: macDisplayName,
+            tlsSha256Fingerprint: routingState.tlsSha256Fingerprint,
             now: runtime.nowMillis()
         )
         return LocalServerRouteExecution(result: result)
@@ -60,6 +62,7 @@ struct LocalPairingRouteExecutor: Sendable {
             runtime: runtime
         ) { pairRequest in
             let macDeviceId = routingState.macDeviceId
+            let fingerprint = routingState.tlsSha256Fingerprint
             let now = runtime.nowMillis()
             return try routingState.mutateRouteStores { pairingTokenManager, deviceRegistry, _, _ in
                 try handler.handleRegister(
@@ -68,6 +71,7 @@ struct LocalPairingRouteExecutor: Sendable {
                     deviceRegistry: &deviceRegistry,
                     macDeviceId: macDeviceId,
                     macDisplayName: macDisplayName,
+                    tlsSha256Fingerprint: fingerprint,
                     now: now,
                     deviceTokenFactory: { runtime.generateToken(prefix: "dev") },
                     pairingTokenFactory: { runtime.generateToken(prefix: "pair") }
@@ -83,6 +87,7 @@ struct LocalPairingRouteExecutor: Sendable {
         runtime: LocalServerRuntime
     ) -> LocalPairingActionResult {
         let macDeviceId = routingState.macDeviceId
+        let fingerprint = routingState.tlsSha256Fingerprint
         let now = runtime.nowMillis()
         return routingState.mutateRouteStores { _, deviceRegistry, _, pairingApprovalStore in
             handler.approveRequest(
@@ -91,6 +96,7 @@ struct LocalPairingRouteExecutor: Sendable {
                 deviceRegistry: &deviceRegistry,
                 macDeviceId: macDeviceId,
                 macDisplayName: macDisplayName,
+                tlsSha256Fingerprint: fingerprint,
                 now: now,
                 deviceTokenFactory: { runtime.generateToken(prefix: "dev") }
             )

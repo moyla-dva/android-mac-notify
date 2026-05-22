@@ -6,8 +6,16 @@ import SwiftUI
 final class StatusBarController: NSObject {
     static let shared = StatusBarController()
 
+    private enum PopoverPresentationSource {
+        case automaticPrompt
+        case manual
+    }
+
+    private static let promptAutoCloseDelay: Duration = .seconds(6)
+
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
+    private var popoverPresentationSource: PopoverPresentationSource?
     private weak var appState: AppState?
     private var cancellables: Set<AnyCancellable> = []
     private var autoCloseTask: Task<Void, Never>?
@@ -20,12 +28,14 @@ final class StatusBarController: NSObject {
         if statusItem == nil {
             statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         }
+        statusItem?.isVisible = true
 
         if popover == nil {
             let popover = NSPopover()
             popover.behavior = .transient
             popover.contentSize = NSSize(width: 320, height: 440)
             popover.appearance = NSAppearance(named: .darkAqua)
+            popover.delegate = self
             self.popover = popover
         }
 
@@ -99,12 +109,14 @@ final class StatusBarController: NSObject {
             accessibilityDescription: "Android Mac Notify"
         )
         image?.isTemplate = true
+        image?.size = NSSize(width: 18, height: 18)
 
         button.image = image
-        button.imagePosition = .imageOnly
-        button.title = ""
+        button.imagePosition = image == nil ? .noImage : .imageLeft
+        button.title = "AMN"
         button.toolTip = "Android Mac Notify · \(appState?.connectionState.title ?? "未启动")"
-        statusItem?.length = NSStatusItem.squareLength
+        statusItem?.length = NSStatusItem.variableLength
+        statusItem?.isVisible = true
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -113,28 +125,36 @@ final class StatusBarController: NSObject {
         }
 
         if NSApp.currentEvent?.type == .rightMouseUp {
+            autoCloseTask?.cancel()
+            popoverPresentationSource = nil
             popover.performClose(sender)
             showContextMenu(for: button)
             return
         }
 
         if popover.isShown {
+            autoCloseTask?.cancel()
+            popoverPresentationSource = nil
             popover.performClose(sender)
         } else {
-            showPopover()
+            showPopover(source: .manual)
         }
     }
 
     private func showPopoverForActionPrompt() {
-        autoCloseTask?.cancel()
-        showPopover()
+        if popover?.isShown == true && popoverPresentationSource == .manual {
+            return
+        }
+        showPopover(source: .automaticPrompt)
+        schedulePromptAutoClose()
     }
 
-    private func showPopover() {
+    private func showPopover(source: PopoverPresentationSource) {
         guard let button = statusItem?.button, let popover else {
             return
         }
 
+        popoverPresentationSource = source
         if !popover.isShown {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
@@ -144,12 +164,42 @@ final class StatusBarController: NSObject {
         autoCloseTask?.cancel()
         autoCloseTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
+            self?.popoverPresentationSource = nil
             self?.popover?.performClose(nil)
         }
     }
 
+    private func schedulePromptAutoClose() {
+        autoCloseTask?.cancel()
+        autoCloseTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.promptAutoCloseDelay)
+                guard !Task.isCancelled else {
+                    return
+                }
+                guard let self, self.popoverPresentationSource == .automaticPrompt else {
+                    return
+                }
+                if self.isMouseInsidePopover() {
+                    continue
+                }
+                self.popoverPresentationSource = nil
+                self.popover?.performClose(nil)
+                return
+            }
+        }
+    }
+
+    private func isMouseInsidePopover() -> Bool {
+        guard let frame = popover?.contentViewController?.view.window?.frame else {
+            return false
+        }
+        return frame.contains(NSEvent.mouseLocation)
+    }
+
     private func performWindowActionAfterClosingPopover(_ action: @escaping @MainActor () -> Void) {
         autoCloseTask?.cancel()
+        popoverPresentationSource = nil
         let shouldDelayForPopoverClose = popover?.isShown == true
         popover?.performClose(nil)
 
@@ -236,5 +286,13 @@ final class StatusBarController: NSObject {
 
     @objc private func quitFromMenu(_ sender: NSMenuItem) {
         NSApplication.shared.terminate(nil)
+    }
+}
+
+extension StatusBarController: NSPopoverDelegate {
+    func popoverDidClose(_ notification: Notification) {
+        autoCloseTask?.cancel()
+        autoCloseTask = nil
+        popoverPresentationSource = nil
     }
 }

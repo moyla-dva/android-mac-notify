@@ -26,9 +26,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
-import com.vainve.androidmacnotify.ui.pairing.DeviceManagementScreen
 import com.vainve.androidmacnotify.ui.pairing.PairingSetupScreen
-import com.vainve.androidmacnotify.ui.pairing.ReliabilityScreen
+import com.vainve.androidmacnotify.ui.pairing.SettingsScreen
 import com.vainve.androidmacnotify.ui.pairing.ShareDeliveryScreen
 
 private data class AppRoute(
@@ -39,9 +38,8 @@ private data class AppRoute(
     companion object {
         val Relay = AppRoute("relay", "接力", Icons.Filled.PowerSettingsNew)
         val ShareDelivery = AppRoute("share_delivery", "文件", Icons.AutoMirrored.Filled.InsertDriveFile)
-        val Devices = AppRoute("devices", "设备", Icons.Filled.Devices)
-        val Reliability = AppRoute("reliability", "可靠性", Icons.Filled.Settings)
-        val tabs = listOf(Relay, ShareDelivery, Devices)
+        val Settings = AppRoute("settings", "设置", Icons.Filled.Settings)
+        val tabs = listOf(Relay, ShareDelivery, Settings)
     }
 }
 
@@ -92,10 +90,7 @@ fun AndroidMacNotifyApp(
 
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    val selectedTabRoute = when (currentRoute) {
-        AppRoute.Reliability.route -> AppRoute.Relay.route
-        else -> currentRoute
-    }
+    val selectedTabRoute = currentRoute
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -146,14 +141,13 @@ fun AndroidMacNotifyApp(
                     onRefreshConnectionStatus = onRefreshConnectionStatus,
                     onRefreshDiscovery = onRefreshDiscovery,
                     onSelectDiscoveredDevice = onSelectDiscoveredDevice,
-                    onOpenReliabilitySettings = {
-                        navController.navigate(AppRoute.Reliability.route) {
+                    onOpenSettings = {
+                        navController.navigate(AppRoute.Settings.route) {
+                            popUpTo(AppRoute.Relay.route) {
+                                saveState = true
+                            }
                             launchSingleTop = true
-                        }
-                    },
-                    onOpenDevices = {
-                        navController.navigate(AppRoute.Devices.route) {
-                            launchSingleTop = true
+                            restoreState = true
                         }
                     },
                 )
@@ -171,16 +165,21 @@ fun AndroidMacNotifyApp(
                     onDismissCompletedSharedFileTransfer = onDismissCompletedSharedFileTransfer,
                     onRefreshMacOutboundFiles = onRefreshMacOutboundFiles,
                     onReceiveAllMacOutboundFiles = onReceiveAllMacOutboundFiles,
-                    onOpenDevices = {
-                        navController.navigate(AppRoute.Devices.route) {
+                    onOpenSettings = {
+                        navController.navigate(AppRoute.Settings.route) {
+                            popUpTo(AppRoute.Relay.route) {
+                                saveState = true
+                            }
                             launchSingleTop = true
+                            restoreState = true
                         }
                     },
+                    onBack = null,
                 )
             }
 
-            composable(AppRoute.Devices.route) {
-                DeviceManagementScreen(
+            composable(AppRoute.Settings.route) {
+                SettingsScreen(
                     uiState = uiState,
                     onHostChange = onHostChange,
                     onPortChange = onPortChange,
@@ -190,12 +189,7 @@ fun AndroidMacNotifyApp(
                     onForgetMacRegistration = onForgetMacRegistration,
                     onRefreshDiscovery = onRefreshDiscovery,
                     onSelectDiscoveredDevice = onSelectDiscoveredDevice,
-                )
-            }
-
-            composable(AppRoute.Reliability.route) {
-                ReliabilityScreen(
-                    uiState = uiState,
+                    onRefreshConnectionStatus = onRefreshConnectionStatus,
                     onOpenNotificationAccess = onOpenNotificationAccess,
                     onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
                     onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,

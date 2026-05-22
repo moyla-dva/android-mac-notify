@@ -22,13 +22,18 @@ actor LocalServer {
     private let stateCoordinator = LocalServerStateCoordinator()
     private let routeExecutor: LocalServerRouteExecutor
     private let listenerFactory: LocalServerListenerFactory
+    private let usesTLS: Bool
+    private var realtimeConnections = LocalRealtimeConnectionRegistry()
+    private var keepAliveTask: Task<Void, Never>?
 
     init(
         macDeviceId: String = LocalServerRuntime.generateMacDeviceId(),
         macDisplayName: String = Host.current().localizedName ?? "Mac",
-        stateStore: MacStateStore = MacStateStore()
+        stateStore: MacStateStore = MacStateStore(),
+        usesTLS: Bool = false
     ) {
         self.macDisplayName = macDisplayName
+        self.usesTLS = usesTLS
         routingState = LocalServerRoutingState(
             macDeviceId: macDeviceId,
             pairingTokenLifetimeMillis: Self.pairingTokenLifetimeMillis
@@ -61,7 +66,9 @@ actor LocalServer {
     }
 
     func enqueueOutboundFiles(_ fileURLs: [URL]) -> [OutboundFileRecord] {
-        routingState.outboundFileStore.enqueue(fileURLs: fileURLs, now: runtime.nowMillis())
+        let records = routingState.outboundFileStore.enqueue(fileURLs: fileURLs, now: runtime.nowMillis())
+        broadcastEvent(name: "outbox_changed", data: "")
+        return records
     }
 
     func currentOutboundFiles() -> [OutboundFileRecord] {
@@ -70,6 +77,19 @@ actor LocalServer {
 
     func start(host: String, port: Int) async throws -> LocalServerSnapshot {
         try await loadPersistedStateIfNeeded()
+
+        let tlsIdentity = usesTLS ? (try? await LocalTLSManager.shared.getOrCreateIdentity()) : nil
+        routingState.tlsSha256Fingerprint = tlsIdentity?.sha256Fingerprint
+
+        if keepAliveTask == nil {
+            keepAliveTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    guard !Task.isCancelled else { break }
+                    await self?.sendKeepAlives()
+                }
+            }
+        }
 
         let startPlan = lifecycleCoordinator.prepareStart(
             endpoint: endpoint,
@@ -86,6 +106,7 @@ actor LocalServer {
                 port: port,
                 macDeviceId: routingState.macDeviceId,
                 macDisplayName: macDisplayName,
+                identity: tlsIdentity?.identity,
                 onConnection: { connection in
                     Task {
                         await self.handle(connection: connection)
@@ -114,6 +135,9 @@ actor LocalServer {
             pairingTokenManager: &routingState.pairingTokenManager
         )
         routingState.sessionStore.resetReceiverState()
+        keepAliveTask?.cancel()
+        keepAliveTask = nil
+        realtimeConnections.cancelAll()
         emit(.serverStopped)
     }
 
@@ -337,7 +361,223 @@ actor LocalServer {
         emit(.pairingTokenUpdated(snapshot(endpoint: endpoint, pairingToken: pairingToken)))
     }
 
+    func handleSSEConnection(request: HTTPRequest, connection: NWConnection, responder: LocalHTTPConnectionResponder) async {
+        let authenticator = LocalDeviceAuthenticator()
+        do {
+            _ = try authenticator.requireAuthenticatedDeviceId(
+                headers: request.headers,
+                registry: routingState.sessionStore.deviceRegistry
+            )
+
+            try await sendRawData(LocalSSEEventCodec.responseHeaders, on: connection)
+
+            let id = realtimeConnections.insertSSE(connection)
+
+            connection.stateUpdateHandler = { [weak self] state in
+                switch state {
+                case .cancelled, .failed:
+                    Task { [weak self] in
+                        await self?.removeSSEConnection(id: id)
+                    }
+                default:
+                    break
+                }
+            }
+
+            try await sendRawData(LocalSSEEventCodec.comment("ok"), on: connection)
+
+        } catch {
+            await responder.sendErrorResponse(for: error, on: connection)
+            responder.cancel(connection)
+        }
+    }
+
+    private func sendRawData(_ data: Data, on connection: NWConnection) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            connection.send(content: data, completion: .contentProcessed { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            })
+        }
+    }
+
+    private func removeSSEConnection(id: UUID) {
+        realtimeConnections.removeSSE(id: id)
+    }
+
+    private func sendKeepAlives() {
+        LocalRealtimeBroadcaster.sendSSEKeepAlives(to: realtimeConnections.sseConnectionEntries) { [weak self] id in
+            Task { [weak self] in
+                await self?.removeSSEConnection(id: id)
+            }
+        }
+    }
+
+    private func broadcastSSEEvent(name: String, data: String) {
+        LocalRealtimeBroadcaster.broadcastSSEEvent(
+            name: name,
+            data: data,
+            to: realtimeConnections.sseConnectionEntries
+        ) { [weak self] id in
+            Task { [weak self] in
+                await self?.removeSSEConnection(id: id)
+            }
+        }
+    }
+
+    private func broadcastWebSocketEvent(name: String, data: String) {
+        LocalRealtimeBroadcaster.broadcastWebSocketEvent(
+            name: name,
+            data: data,
+            to: realtimeConnections.webSocketConnectionEntries,
+            sendMessage: { [weak self] text, connection in
+                guard let self else { return }
+                try await self.sendWebSocketMessage(text, on: connection)
+            },
+            onFailure: { [weak self] id in
+                await self?.removeWebSocketConnection(id: id)
+            }
+        )
+    }
+
+    private func broadcastEvent(name: String, data: String) {
+        broadcastSSEEvent(name: name, data: data)
+        broadcastWebSocketEvent(name: name, data: data)
+    }
+
     private func emit(_ event: LocalServerEvent) {
         eventSink?(event)
+
+        switch event {
+        case .outboundFileDelivered:
+            broadcastEvent(name: "outbox_changed", data: "")
+        default:
+            break
+        }
+    }
+
+    func handleWebSocketConnection(request: HTTPRequest, connection: NWConnection, responder: LocalHTTPConnectionResponder) async {
+        let authenticator = LocalDeviceAuthenticator()
+        do {
+            _ = try authenticator.requireAuthenticatedDeviceId(
+                headers: request.headers,
+                registry: routingState.sessionStore.deviceRegistry
+            )
+
+            guard let clientKey = request.headers["sec-websocket-key"] else {
+                throw NSError(domain: "LocalServer", code: 400, userInfo: [NSLocalizedDescriptionKey: "Missing Sec-WebSocket-Key"])
+            }
+
+            let acceptKey = LocalWebSocketCodec.acceptKey(for: clientKey)
+            let handshakeResponse =
+                "HTTP/1.1 101 Switching Protocols\r\n" +
+                "Upgrade: websocket\r\n" +
+                "Connection: Upgrade\r\n" +
+                "Sec-WebSocket-Accept: \(acceptKey)\r\n\r\n"
+
+            try await sendRawData(Data(handshakeResponse.utf8), on: connection)
+
+            let id = realtimeConnections.insertWebSocket(connection)
+
+            connection.stateUpdateHandler = { [weak self] state in
+                switch state {
+                case .cancelled, .failed:
+                    Task { [weak self] in
+                        await self?.removeWebSocketConnection(id: id)
+                    }
+                default:
+                    break
+                }
+            }
+
+            Task { [weak self] in
+                await self?.readWebSocketFrames(id: id, connection: connection)
+            }
+        } catch {
+            await responder.sendErrorResponse(for: error, on: connection)
+            responder.cancel(connection)
+        }
+    }
+
+    private func readWebSocketFrames(id: UUID, connection: NWConnection) async {
+        var buffer = Data()
+        while true {
+            do {
+                let chunk = try await receiveRawData(on: connection)
+                if chunk.isEmpty {
+                    break
+                }
+                buffer.append(chunk)
+
+                while let frame = LocalWebSocketCodec.nextFrame(from: &buffer) {
+                    switch LocalWebSocketOpcode(rawValue: frame.opcode) {
+                    case .close:
+                        connection.cancel()
+                        return
+                    case .ping:
+                        try? await sendWebSocketFrame(
+                            opcode: LocalWebSocketOpcode.pong.rawValue,
+                            payload: frame.payload,
+                            on: connection
+                        )
+                    case .text:
+                        if let text = String(data: frame.payload, encoding: .utf8) {
+                            await handleWebSocketMessage(text: text, on: connection)
+                        }
+                    case .pong, .none:
+                        break
+                    }
+                }
+            } catch {
+                break
+            }
+        }
+        removeWebSocketConnection(id: id)
+    }
+
+    private func receiveRawData(on connection: NWConnection) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                continuation.resume(returning: data ?? Data())
+            }
+        }
+    }
+
+    private func sendWebSocketFrame(opcode: UInt8, payload: Data, on connection: NWConnection) async throws {
+        try await sendRawData(LocalWebSocketCodec.encodeFrame(opcode: opcode, payload: payload), on: connection)
+    }
+
+    private func sendWebSocketMessage(_ text: String, on connection: NWConnection) async throws {
+        try await sendWebSocketFrame(
+            opcode: LocalWebSocketOpcode.text.rawValue,
+            payload: Data(text.utf8),
+            on: connection
+        )
+    }
+
+    private func handleWebSocketMessage(text: String, on connection: NWConnection) async {
+        do {
+            let routeRequest = try LocalWebSocketRouteBridge.decodeRequest(from: text)
+            let httpRequest = LocalWebSocketRouteBridge.makeHTTPRequest(from: routeRequest)
+            let httpResponse = try await route(request: httpRequest)
+            let responseText = try LocalWebSocketRouteBridge.responseText(
+                requestId: routeRequest.id,
+                httpResponse: httpResponse
+            )
+            try await sendWebSocketMessage(responseText, on: connection)
+        } catch {
+            print("Failed to route websocket request: \(error)")
+        }
+    }
+
+    private func removeWebSocketConnection(id: UUID) {
+        realtimeConnections.removeWebSocket(id: id)
     }
 }

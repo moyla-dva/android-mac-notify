@@ -77,4 +77,5 @@ struct HTTPFileResponse: Sendable {
     let reasonPhrase: String
     let headers: [String: String]
     let fileURL: URL
+    let range: ClosedRange<Int64>?
 }

@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.AppConfigStore
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
-import com.vainve.androidmacnotify.data.RelayActivityRecord
 import com.vainve.androidmacnotify.data.SharedFileDeliveryRecord
 import com.vainve.androidmacnotify.network.PairRegistrationResult
 import com.vainve.androidmacnotify.network.PairingApi
@@ -19,7 +18,7 @@ import com.vainve.androidmacnotify.ui.pairing.MacReachabilityRefreshCoordinator
 import com.vainve.androidmacnotify.ui.pairing.PairingRegistrationCoordinator
 import com.vainve.androidmacnotify.ui.pairing.RelayStateCoordinator
 import com.vainve.androidmacnotify.ui.pairing.SystemReliabilityCoordinator
-import com.vainve.androidmacnotify.ui.transfer.FileTransferUiState
+import com.vainve.androidmacnotify.ui.pairing.SystemReliabilityStatus
 import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileCoordinator
 import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileReceiver
 import com.vainve.androidmacnotify.ui.transfer.RelayMacOutboundFileClient
@@ -32,37 +31,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class PairingUiState(
-    val deviceId: String = "",
-    val deviceDisplayName: String = "",
-    val host: String = "",
-    val port: String = "38471",
-    val pairingToken: String = "",
-    val deviceToken: String = "",
-    val macDeviceId: String = "",
-    val macDisplayName: String = "",
-    val pairingRequestId: String = "",
-    val discoveredDevices: List<DiscoveredMacDeviceUi> = emptyList(),
-    val isDiscovering: Boolean = false,
-    val discoveryStatus: String = "正在查找附近的 Mac...",
-    val registrationStatus: String = "尚未注册到 Mac",
-    val isRegistering: Boolean = false,
-    val notificationAccessEnabled: Boolean = false,
-    val postNotificationsGranted: Boolean = true,
-    val batteryOptimizationIgnored: Boolean = true,
-    val relayEnabled: Boolean = true,
-    val notificationServiceLastActiveAt: Long = 0L,
-    val macReachabilityStatus: MacReachabilityStatus = MacReachabilityStatus.Unknown,
-    val macReachabilityCheckedAt: Long = 0L,
-    val macReachabilityMessage: String? = null,
-    val fileTransfer: FileTransferUiState = FileTransferUiState(),
-    val recentRelayActivities: List<RelayActivityRecord> = emptyList(),
-)
-
 class PairingViewModel(application: Application) : AndroidViewModel(application) {
     private val configStore = AppConfigStore(application)
     private val systemReliabilityCoordinator = SystemReliabilityCoordinator(application)
-    private val relayApi = RelayApi()
+    private val relayApi = RelayApi(configStore)
     private lateinit var deviceDiscoveryCoordinator: DeviceDiscoveryCoordinator
 
     private val _uiState = MutableStateFlow(PairingUiState())
@@ -81,7 +53,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         readState = { _uiState.value },
     )
     private val sharedFileDeliveryCoordinator = SharedFileDeliveryCoordinator(
-        transferManager = SharedFileTransferManager(application),
+        transferManager = SharedFileTransferManager(application, relayApi),
         scope = viewModelScope,
         readState = { _uiState.value },
         updateState = ::updateUiState,
@@ -92,10 +64,9 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     private val macOutboundFileCoordinator = MacOutboundFileCoordinator(
         client = RelayMacOutboundFileClient(relayApi),
         saveDownloadedFile = MacOutboundFileReceiver(application)::save,
+        configStore = configStore,
+        cacheDir = application.cacheDir,
         scope = viewModelScope,
-        readState = { _uiState.value },
-        updateState = ::updateUiState,
-        onMacReachabilityChanged = ::recordMacReachability,
     )
     private val pairingRegistrationCoordinator = PairingRegistrationCoordinator(
         pairingApi = PairingApi(),
@@ -144,7 +115,6 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
-        macOutboundFileCoordinator.startAutoReceive()
     }
 
     private fun updateUiState(transform: (PairingUiState) -> PairingUiState) {
@@ -166,14 +136,16 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     fun saveDraft() {
         viewModelScope.launch {
             val snapshot = _uiState.value
-            val port = snapshot.port.toIntOrNull() ?: 38471
+            val port = snapshot.parsedPort ?: 38471
             configStore.updateConnectionFields(
                 host = snapshot.host,
                 port = port,
                 pairingToken = snapshot.pairingToken,
                 deviceDisplayName = snapshot.deviceDisplayName,
             )
-            _uiState.update { it.copy(registrationStatus = "配置已保存") }
+            _uiState.update {
+                it.copy(registration = it.registration.copy(status = "配置已保存"))
+            }
         }
     }
 
@@ -193,13 +165,11 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
                     deviceToken = "",
                     macDeviceId = "",
                     macDisplayName = "",
-                    pairingRequestId = "",
-                    isRegistering = false,
                     relayEnabled = true,
                     macReachabilityStatus = MacReachabilityStatus.Unknown,
                     macReachabilityCheckedAt = 0L,
                     macReachabilityMessage = null,
-                    registrationStatus = "已忘记这台 Mac",
+                    registration = PairingRegistrationUiState(status = "已忘记这台 Mac"),
                 )
             }
             deviceDiscoveryCoordinator.updateDiscoveredDeviceList()
@@ -216,13 +186,19 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
 
     fun registerWithMac() {
         val snapshot = _uiState.value
-        val port = snapshot.port.toIntOrNull()
+        val port = snapshot.parsedPort
         if (snapshot.host.isBlank() || port == null) {
-            _uiState.update { it.copy(registrationStatus = "请先选择附近的 Mac，或手动填写 Mac 地址和端口") }
+            _uiState.update {
+                it.copy(
+                    registration = it.registration.copy(
+                        status = "请先选择附近的 Mac，或手动填写 Mac 地址和端口",
+                    )
+                )
+            }
             return
         }
 
-        val selectedDiscoveredDevice = snapshot.discoveredDevices.firstOrNull {
+        val selectedDiscoveredDevice = snapshot.discovery.discoveredDevices.firstOrNull {
             it.host == snapshot.host.trim() && it.port == port
         }
 
@@ -244,11 +220,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     fun refreshSystemReliabilityStatus() {
         val status = systemReliabilityCoordinator.currentStatus()
         _uiState.update {
-            it.copy(
-                notificationAccessEnabled = status.notificationAccessEnabled,
-                postNotificationsGranted = status.postNotificationsGranted,
-                batteryOptimizationIgnored = status.batteryOptimizationIgnored,
-            )
+            it.copy(systemReliability = status.toUiState())
         }
     }
 
@@ -321,46 +293,14 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     override fun onCleared() {
-        macOutboundFileCoordinator.stopAutoReceive()
         pairingRegistrationCoordinator.cancel()
         deviceDiscoveryCoordinator.stop()
         super.onCleared()
     }
 
     private fun syncFromConfig(config: AppConfig) {
-        _uiState.update {
-            it.copy(
-                deviceId = config.deviceId,
-                deviceDisplayName = config.deviceDisplayName,
-                host = config.host,
-                port = config.port.toString(),
-                pairingToken = config.pairingToken,
-                deviceToken = config.deviceToken.orEmpty(),
-                macDeviceId = config.macDeviceId.orEmpty(),
-                macDisplayName = config.macDisplayName.orEmpty(),
-                relayEnabled = config.relayEnabled,
-                notificationServiceLastActiveAt = config.notificationServiceLastActiveAt,
-                macReachabilityStatus = config.macReachabilityStatus,
-                macReachabilityCheckedAt = config.macReachabilityCheckedAt,
-                macReachabilityMessage = config.macReachabilityMessage,
-                registrationStatus = if (it.isRegistering) {
-                    it.registrationStatus
-                } else if (config.deviceToken.isNullOrBlank()) {
-                    it.registrationStatus
-                } else {
-                    registrationStatusFor(config)
-                },
-            ).updateFileTransfer { fileTransfer ->
-                fileTransfer.copy(
-                    sharedFileTransfer = fileTransfer.sharedFileTransfer?.copy(
-                        targetName = listOfNotNull(
-                            config.macDisplayName,
-                            config.host.takeIf { host -> host.isNotBlank() },
-                        ).firstOrNull()
-                    ),
-                )
-            }
-        }
+        val projection = config.toPairingConfigProjection()
+        _uiState.update { it.applyConfigProjection(projection) }
         deviceDiscoveryCoordinator.updateDiscoveredDeviceList()
         sharedFileDeliveryCoordinator.markConfigLoaded()
     }
@@ -368,37 +308,28 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     private fun applyRegistration(result: PairRegistrationResult) {
         _uiState.update {
             it.copy(
-                isRegistering = false,
                 deviceToken = result.deviceToken,
                 macDeviceId = result.macDeviceId,
                 macDisplayName = result.macDisplayName,
-                pairingRequestId = "",
                 macReachabilityStatus = MacReachabilityStatus.Reachable,
                 macReachabilityCheckedAt = System.currentTimeMillis(),
                 macReachabilityMessage = null,
-                registrationStatus = "已注册到 ${result.macDisplayName}",
+                registration = PairingRegistrationUiState(status = "已注册到 ${result.macDisplayName}"),
             )
         }
         deviceDiscoveryCoordinator.updateDiscoveredDeviceList()
     }
 
     private fun targetName(state: PairingUiState): String? {
-        return state.macDisplayName.ifBlank { state.host }.ifBlank { null }
+        return state.targetNameOrNull()
     }
 
-    private fun registrationStatusFor(config: AppConfig): String {
-        val targetName = config.macDisplayName ?: config.host.takeIf { it.isNotBlank() } ?: "Mac"
-        return when {
-            !config.relayEnabled -> "已暂停接力"
-            config.macReachabilityStatus == MacReachabilityStatus.Reachable -> "已连接到 $targetName"
-            config.macReachabilityStatus == MacReachabilityStatus.AuthFailed -> "配对已失效，请重新连接 Mac"
-            config.macReachabilityStatus == MacReachabilityStatus.MacPaused -> "Mac 已暂停接收"
-            config.macReachabilityStatus == MacReachabilityStatus.Unreachable -> {
-                config.macReachabilityMessage ?: "无法连接到 $targetName"
-            }
-            config.macReachabilityStatus == MacReachabilityStatus.Paused -> "已暂停接力"
-            else -> "已注册到 $targetName，正在确认连接状态"
-        }
-    }
+}
 
+private fun SystemReliabilityStatus.toUiState(): SystemReliabilityUiState {
+    return SystemReliabilityUiState(
+        notificationAccessEnabled = notificationAccessEnabled,
+        postNotificationsGranted = postNotificationsGranted,
+        batteryOptimizationIgnored = batteryOptimizationIgnored,
+    )
 }

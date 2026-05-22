@@ -78,6 +78,12 @@ object RelayForegroundStatus {
             config == null || config.deviceToken.isNullOrBlank() || config.host.isBlank() -> {
                 "接力服务待命中"
             }
+            config.isReceivingMacOutboundFile -> {
+                "正在接收 Mac 文件"
+            }
+            config.pendingMacOutboundFiles.isNotEmpty() -> {
+                "有待接收的 Mac 文件"
+            }
             !config.relayEnabled || config.macReachabilityStatus == MacReachabilityStatus.Paused -> {
                 "接力已暂停"
             }
@@ -100,6 +106,12 @@ object RelayForegroundStatus {
         val text = when {
             config == null || config.deviceToken.isNullOrBlank() || config.host.isBlank() -> {
                 "配对 Mac 后，通知和文件会变成可处理的动作。"
+            }
+            config.isReceivingMacOutboundFile -> {
+                config.macOutboundStatus ?: "正在下载文件..."
+            }
+            config.pendingMacOutboundFiles.isNotEmpty() -> {
+                config.macOutboundStatus ?: "待接收 ${config.pendingMacOutboundFiles.size} 项"
             }
             !config.relayEnabled || config.macReachabilityStatus == MacReachabilityStatus.Paused -> {
                 "恢复接力后，手机通知和文件会继续发送到 Mac。"

@@ -15,6 +15,7 @@ data class PairRegistrationResult(
     val deviceToken: String,
     val macDisplayName: String,
     val macDeviceId: String,
+    val tlsSha256Fingerprint: String? = null,
 )
 
 data class PairApprovalStartResult(
@@ -24,6 +25,7 @@ data class PairApprovalStartResult(
     val macDeviceId: String,
     val expiresAt: Long,
     val pollAfterMillis: Long,
+    val tlsSha256Fingerprint: String? = null,
 )
 
 data class PairApprovalStatusResult(
@@ -33,19 +35,19 @@ data class PairApprovalStatusResult(
     val macDeviceId: String,
     val message: String?,
     val registration: PairRegistrationResult?,
+    val tlsSha256Fingerprint: String? = null,
 )
 
-class PairingApi(
-    private val client: OkHttpClient = OkHttpClient(),
-) {
+class PairingApi {
     fun checkSessionStatus(
         host: String,
         port: Int,
         deviceToken: String,
         deviceId: String,
+        fingerprint: String?,
     ): Result<Unit> {
         return runCatching {
-            val url = "http://${hostForUrl(host)}:$port/api/v1/session/status"
+            val url = localHttpUrl(host, port, "/api/v1/session/status", fingerprint)
                 .toHttpUrl()
                 .newBuilder()
                 .addQueryParameter("deviceId", deviceId)
@@ -57,6 +59,7 @@ class PairingApi(
                 .get()
                 .build()
 
+            val client = LocalNetworkClientHelper.createPinnedClient(fingerprint)
             client.newCall(request).execute().use { response ->
                 val responseBody = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -76,6 +79,7 @@ class PairingApi(
         port: Int,
         deviceId: String,
         deviceDisplayName: String,
+        fingerprint: String?,
     ): Result<PairApprovalStartResult> {
         return runCatching {
             val json = JSONObject()
@@ -88,10 +92,11 @@ class PairingApi(
                 )
 
             val request = Request.Builder()
-                .url("http://${hostForUrl(host)}:$port/api/v1/pair/request")
+                .url(localHttpUrl(host, port, "/api/v1/pair/request", fingerprint))
                 .post(json.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
 
+            val client = LocalNetworkClientHelper.createPinnedClient(fingerprint)
             client.newCall(request).execute().use { response ->
                 val responseBody = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -106,6 +111,7 @@ class PairingApi(
                     macDeviceId = responseJson.getString("macDeviceId"),
                     expiresAt = responseJson.optLong("expiresAt"),
                     pollAfterMillis = responseJson.optLong("pollAfterMillis", 2_000L),
+                    tlsSha256Fingerprint = responseJson.optString("tlsSha256Fingerprint").ifBlank { fingerprint },
                 )
             }
         }.fold(
@@ -121,9 +127,10 @@ class PairingApi(
         port: Int,
         requestId: String,
         deviceId: String,
+        fingerprint: String?,
     ): Result<PairApprovalStatusResult> {
         return runCatching {
-            val url = "http://${hostForUrl(host)}:$port/api/v1/pair/request/status"
+            val url = localHttpUrl(host, port, "/api/v1/pair/request/status", fingerprint)
                 .toHttpUrl()
                 .newBuilder()
                 .addQueryParameter("requestId", requestId)
@@ -135,6 +142,7 @@ class PairingApi(
                 .get()
                 .build()
 
+            val client = LocalNetworkClientHelper.createPinnedClient(fingerprint)
             client.newCall(request).execute().use { response ->
                 val responseBody = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -143,6 +151,8 @@ class PairingApi(
 
                 val responseJson = JSONObject(responseBody)
                 val registrationJson = responseJson.optJSONObject("registration")
+                val responseFingerprint = responseJson.optString("tlsSha256Fingerprint").ifBlank { fingerprint }
+
                 PairApprovalStatusResult(
                     requestId = responseJson.getString("requestId"),
                     status = responseJson.optString("status", "pending"),
@@ -154,8 +164,10 @@ class PairingApi(
                             deviceToken = it.getString("deviceToken"),
                             macDisplayName = it.getString("macDisplayName"),
                             macDeviceId = it.getString("macDeviceId"),
+                            tlsSha256Fingerprint = it.optString("tlsSha256Fingerprint").ifBlank { responseFingerprint },
                         )
                     },
+                    tlsSha256Fingerprint = responseFingerprint,
                 )
             }
         }.fold(
@@ -172,6 +184,7 @@ class PairingApi(
         pairingToken: String,
         deviceId: String,
         deviceDisplayName: String,
+        fingerprint: String?,
     ): Result<PairRegistrationResult> {
         return runCatching {
             val json = JSONObject()
@@ -185,10 +198,11 @@ class PairingApi(
                 )
 
             val request = Request.Builder()
-                .url("http://${hostForUrl(host)}:$port/api/v1/pair/register")
+                .url(localHttpUrl(host, port, "/api/v1/pair/register", fingerprint))
                 .post(json.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
 
+            val client = LocalNetworkClientHelper.createPinnedClient(fingerprint)
             client.newCall(request).execute().use { response ->
                 val responseBody = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -200,6 +214,7 @@ class PairingApi(
                     deviceToken = responseJson.getString("deviceToken"),
                     macDisplayName = responseJson.getString("macDisplayName"),
                     macDeviceId = responseJson.getString("macDeviceId"),
+                    tlsSha256Fingerprint = responseJson.optString("tlsSha256Fingerprint").ifBlank { fingerprint },
                 )
             }
         }.fold(

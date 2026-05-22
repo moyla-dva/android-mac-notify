@@ -15,6 +15,7 @@ data class DiscoveredMacDeviceUi(
     val isPaired: Boolean,
     val isCurrentTarget: Boolean,
     val status: String,
+    val tlsSha256Fingerprint: String? = null,
 )
 
 class MacDiscoveryCoordinator(
@@ -37,15 +38,31 @@ class MacDiscoveryCoordinator(
             },
             onDevice = { device ->
                 scope.launch {
-                    discoveredDevicesByService[device.serviceName.ifBlank { device.macDeviceId }] = device
+                    val existing = discoveredDevicesByService[device.macDeviceId]
+                    val finalDevice = if (existing != null && device.serviceName.isBlank()) {
+                        device.copy(serviceName = existing.serviceName)
+                    } else {
+                        device
+                    }
+                    discoveredDevicesByService[device.macDeviceId] = finalDevice
                     onDeviceListChanged()
-                    onDeviceResolved(device)
+                    onDeviceResolved(finalDevice)
                 }
             },
             onLost = { serviceName ->
                 scope.launch {
-                    discoveredDevicesByService.remove(serviceName)
-                    onDeviceListChanged()
+                    val iterator = discoveredDevicesByService.iterator()
+                    var changed = false
+                    while (iterator.hasNext()) {
+                        val entry = iterator.next()
+                        if (entry.value.serviceName == serviceName) {
+                            iterator.remove()
+                            changed = true
+                        }
+                    }
+                    if (changed) {
+                        onDeviceListChanged()
+                    }
                 }
             },
         )
@@ -89,6 +106,7 @@ class MacDiscoveryCoordinator(
                         isCurrentTarget -> "当前连接目标，重新注册后可自动识别"
                         else -> "未配对，需要确认"
                     },
+                    tlsSha256Fingerprint = device.tlsSha256Fingerprint,
                 )
             }
     }

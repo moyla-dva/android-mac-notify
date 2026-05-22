@@ -7,6 +7,7 @@ import com.vainve.androidmacnotify.network.PairApprovalStartResult
 import com.vainve.androidmacnotify.network.PairApprovalStatusResult
 import com.vainve.androidmacnotify.network.PairRegistrationResult
 import com.vainve.androidmacnotify.network.PairingApi
+import com.vainve.androidmacnotify.network.DiscoveryApi
 import com.vainve.androidmacnotify.ui.PairingUiState
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import kotlinx.coroutines.CoroutineScope
@@ -40,17 +41,21 @@ class PairingRegistrationCoordinator(
             val snapshot = readState()
             updateState {
                 it.copy(
-                    isRegistering = true,
-                    registrationStatus = "正在向 Mac 发送配对请求...",
+                    registration = it.registration.copy(
+                        isRegistering = true,
+                        status = "正在向 Mac 发送配对请求...",
+                    ),
                 )
             }
 
             val result = withContext(Dispatchers.IO) {
+                val resolvedFingerprint = DiscoveryApi().fetchDiscovery(host, port).getOrNull()?.tlsSha256Fingerprint
                 pairingApi.requestPairingApproval(
                     host = host,
                     port = port,
                     deviceId = snapshot.deviceId,
                     deviceDisplayName = snapshot.deviceDisplayName.trim(),
+                    fingerprint = resolvedFingerprint,
                 )
             }
 
@@ -60,16 +65,20 @@ class PairingRegistrationCoordinator(
                     port = port,
                     pairingToken = "",
                     deviceDisplayName = snapshot.deviceDisplayName,
+                    tlsSha256Fingerprint = approval.tlsSha256Fingerprint,
+                    clearTlsSha256Fingerprint = approval.tlsSha256Fingerprint == null,
                 )
                 updateState {
                     it.copy(
                         host = host,
                         port = port.toString(),
                         pairingToken = "",
-                        pairingRequestId = approval.requestId,
                         macDeviceId = approval.macDeviceId,
                         macDisplayName = approval.macDisplayName,
-                        registrationStatus = "请在 Mac 上允许 ${snapshot.deviceDisplayName} 的配对请求",
+                        registration = it.registration.copy(
+                            requestId = approval.requestId,
+                            status = "请在 Mac 上允许 ${snapshot.deviceDisplayName} 的配对请求",
+                        ),
                     )
                 }
                 startPairingApprovalPolling(
@@ -81,9 +90,11 @@ class PairingRegistrationCoordinator(
                 Log.e("AndroidMacNotify", "Pair approval request failed", error)
                 updateState {
                     it.copy(
-                        isRegistering = false,
-                        pairingRequestId = "",
-                        registrationStatus = error.message ?: "注册失败",
+                        registration = it.registration.copy(
+                            isRegistering = false,
+                            requestId = "",
+                            status = error.message ?: "注册失败",
+                        ),
                     )
                 }
             }
@@ -94,7 +105,11 @@ class PairingRegistrationCoordinator(
         scope.launch {
             val snapshot = readState()
             updateState {
-                it.copy(registrationStatus = "正在确认 ${device.macDisplayName} 是否仍信任本机...")
+                it.copy(
+                    registration = it.registration.copy(
+                        status = "正在确认 ${device.macDisplayName} 是否仍信任本机...",
+                    )
+                )
             }
 
             val result = withContext(Dispatchers.IO) {
@@ -103,6 +118,7 @@ class PairingRegistrationCoordinator(
                     port = device.port,
                     deviceToken = snapshot.deviceToken,
                     deviceId = snapshot.deviceId,
+                    fingerprint = device.tlsSha256Fingerprint,
                 )
             }
 
@@ -113,15 +129,21 @@ class PairingRegistrationCoordinator(
                     port = device.port,
                     pairingToken = snapshot.pairingToken,
                     deviceDisplayName = snapshot.deviceDisplayName,
+                    tlsSha256Fingerprint = device.tlsSha256Fingerprint,
+                    clearTlsSha256Fingerprint = device.tlsSha256Fingerprint == null,
                 )
                 configStore.updateMacReachability(MacReachabilityStatus.Reachable)
                 updateState {
-                    it.copy(registrationStatus = "已连接到 ${device.macDisplayName}")
+                    it.copy(
+                        registration = it.registration.copy(status = "已连接到 ${device.macDisplayName}")
+                    )
                 }
             }.onFailure {
                 onExistingPairingVerificationFailed(device.macDeviceId)
                 updateState {
-                    it.copy(registrationStatus = "旧配对已失效，正在请求 Mac 重新确认")
+                    it.copy(
+                        registration = it.registration.copy(status = "旧配对已失效，正在请求 Mac 重新确认")
+                    )
                 }
                 requestPairingApproval(host = device.host, port = device.port)
             }
@@ -146,6 +168,7 @@ class PairingRegistrationCoordinator(
                         port = port,
                         requestId = approval.requestId,
                         deviceId = deviceId,
+                        fingerprint = approval.tlsSha256Fingerprint,
                     )
                 }
 
@@ -156,9 +179,11 @@ class PairingRegistrationCoordinator(
                     Log.e("AndroidMacNotify", "Pair approval polling failed", error)
                     updateState {
                         it.copy(
-                            isRegistering = false,
-                            pairingRequestId = "",
-                            registrationStatus = error.message ?: "配对确认失败，请重新发起请求",
+                            registration = it.registration.copy(
+                                isRegistering = false,
+                                requestId = "",
+                                status = error.message ?: "配对确认失败，请重新发起请求",
+                            ),
                         )
                     }
                     return@launch
@@ -178,9 +203,11 @@ class PairingRegistrationCoordinator(
                 if (registration == null) {
                     updateState {
                         it.copy(
-                            isRegistering = false,
-                            pairingRequestId = "",
-                            registrationStatus = "Mac 已允许，但没有返回注册信息，请重试",
+                            registration = it.registration.copy(
+                                isRegistering = false,
+                                requestId = "",
+                                status = "Mac 已允许，但没有返回注册信息，请重试",
+                            ),
                         )
                     }
                     true
@@ -192,11 +219,13 @@ class PairingRegistrationCoordinator(
                             port = port,
                             pairingToken = "",
                             deviceDisplayName = snapshot.deviceDisplayName,
+                            clearTlsSha256Fingerprint = true,
                         )
                         configStore.saveRegistration(
                             deviceToken = registration.deviceToken,
                             macDeviceId = registration.macDeviceId,
                             macDisplayName = registration.macDisplayName,
+                            tlsSha256Fingerprint = registration.tlsSha256Fingerprint ?: status.tlsSha256Fingerprint,
                         )
                     }
                     onRegistrationApplied(registration)
@@ -206,9 +235,11 @@ class PairingRegistrationCoordinator(
             "rejected" -> {
                 updateState {
                     it.copy(
-                        isRegistering = false,
-                        pairingRequestId = "",
-                        registrationStatus = "Mac 已拒绝配对请求",
+                        registration = it.registration.copy(
+                            isRegistering = false,
+                            requestId = "",
+                            status = "Mac 已拒绝配对请求",
+                        ),
                     )
                 }
                 true
@@ -216,9 +247,11 @@ class PairingRegistrationCoordinator(
             "expired" -> {
                 updateState {
                     it.copy(
-                        isRegistering = false,
-                        pairingRequestId = "",
-                        registrationStatus = "配对请求已过期，请重新发起",
+                        registration = it.registration.copy(
+                            isRegistering = false,
+                            requestId = "",
+                            status = "配对请求已过期，请重新发起",
+                        ),
                     )
                 }
                 true
@@ -226,8 +259,10 @@ class PairingRegistrationCoordinator(
             else -> {
                 updateState {
                     it.copy(
-                        isRegistering = true,
-                        registrationStatus = "等待 Mac 确认配对...",
+                        registration = it.registration.copy(
+                            isRegistering = true,
+                            status = "等待 Mac 确认配对...",
+                        ),
                     )
                 }
                 false

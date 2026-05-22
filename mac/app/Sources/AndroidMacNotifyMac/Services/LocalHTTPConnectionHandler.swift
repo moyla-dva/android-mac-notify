@@ -83,13 +83,28 @@ struct LocalHTTPConnectionHandler: Sendable {
 
         try await sendData(serialize(response: response), on: connection)
 
-        while true {
-            guard let chunk = try fileHandle.read(upToCount: Self.sendChunkMaximumLength),
-                  !chunk.isEmpty
-            else {
-                break
+        if let range = response.range {
+            try fileHandle.seek(toOffset: UInt64(range.lowerBound))
+            var remainingBytes = range.upperBound - range.lowerBound + 1
+            while remainingBytes > 0 {
+                let toRead = min(Int(remainingBytes), Self.sendChunkMaximumLength)
+                guard let chunk = try fileHandle.read(upToCount: toRead),
+                      !chunk.isEmpty
+                else {
+                    break
+                }
+                try await sendData(chunk, on: connection)
+                remainingBytes -= Int64(chunk.count)
             }
-            try await sendData(chunk, on: connection)
+        } else {
+            while true {
+                guard let chunk = try fileHandle.read(upToCount: Self.sendChunkMaximumLength),
+                      !chunk.isEmpty
+                else {
+                    break
+                }
+                try await sendData(chunk, on: connection)
+            }
         }
     }
 
@@ -135,15 +150,13 @@ struct LocalHTTPConnectionHandler: Sendable {
             throw LocalServerError.malformedRequest
         }
 
-        let components = URLComponents(string: "http://localhost\(target)")
-        let path = components?.path ?? target
-        let queryItems = Dictionary(uniqueKeysWithValues: (components?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        let parsedTarget = LocalHTTPRequestTargetParser.parse(target)
 
         return HTTPRequestHead(
             method: method,
             target: target,
-            path: path,
-            queryItems: queryItems,
+            path: parsedTarget.path,
+            queryItems: parsedTarget.queryItems,
             headers: headers,
             contentLength: contentLength,
             initialBody: Data(data[bodyStartIndex..<data.endIndex])

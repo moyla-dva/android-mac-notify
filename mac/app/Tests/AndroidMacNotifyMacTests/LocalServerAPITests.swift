@@ -3,6 +3,27 @@ import Foundation
 import Testing
 @testable import AndroidMacNotifyMac
 
+private final class UnsafeURLSessionDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+           let serverTrust = challenge.protectionSpace.serverTrust {
+            completionHandler(.useCredential, URLCredential(trust: serverTrust))
+        } else {
+            completionHandler(.performDefaultHandling, nil)
+        }
+    }
+}
+
+private let unsafeSession = URLSession(
+    configuration: .default,
+    delegate: UnsafeURLSessionDelegate(),
+    delegateQueue: nil
+)
+
 struct LocalServerAPITests {
     @Test
     func testPairApprovalRequestCanBeApprovedAndUsedForHeartbeat() async throws {
@@ -223,6 +244,7 @@ private struct LocalServerHarness {
     let rootURL: URL
     let stateURL: URL
     let sharedFileDirectoryURL: URL
+    let scheme: String
 
     func register(device: DeviceIdentity = testDevice()) async throws -> PairRegisterResponse {
         try await postJSON(
@@ -273,7 +295,7 @@ private struct LocalServerHarness {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await unsafeSession.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw TestHTTPError.missingHTTPResponse
         }
@@ -317,7 +339,7 @@ private struct LocalServerHarness {
     }
 
     private func send<Value: Decodable>(_ request: URLRequest) async throws -> LocalServerHTTPResult<Value> {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await unsafeSession.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw TestHTTPError.missingHTTPResponse
         }
@@ -331,7 +353,7 @@ private struct LocalServerHarness {
     }
 
     private func sendExpectingError<Value: Decodable>(_ request: URLRequest) async throws -> LocalServerHTTPResult<Value> {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await unsafeSession.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
             throw TestHTTPError.missingHTTPResponse
         }
@@ -345,7 +367,7 @@ private struct LocalServerHarness {
     }
 
     private func url(_ path: String) -> URL {
-        URL(string: "http://127.0.0.1:\(snapshot.endpoint.port)\(path)")!
+        URL(string: "\(scheme)://127.0.0.1:\(snapshot.endpoint.port)\(path)")!
     }
 }
 
@@ -366,7 +388,8 @@ private func withRunningServer<T>(
     let server = LocalServer(
         macDeviceId: "mac-test",
         macDisplayName: "Test Mac",
-        stateStore: MacStateStore(fileURL: stateURL)
+        stateStore: MacStateStore(fileURL: stateURL),
+        usesTLS: false
     )
     await server.setSharedFileDirectoryURL(sharedFileDirectoryURL)
     let snapshot = try await server.start(host: "127.0.0.1", port: try reserveFreePort())
@@ -375,7 +398,8 @@ private func withRunningServer<T>(
         snapshot: snapshot,
         rootURL: rootURL,
         stateURL: stateURL,
-        sharedFileDirectoryURL: sharedFileDirectoryURL
+        sharedFileDirectoryURL: sharedFileDirectoryURL,
+        scheme: "http"
     )
 
     do {

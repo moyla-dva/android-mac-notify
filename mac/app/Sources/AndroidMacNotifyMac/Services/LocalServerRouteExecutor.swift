@@ -128,6 +128,18 @@ struct LocalServerRouteExecutor: Sendable {
                     now: runtime.nowMillis()
                 )
             )
+        case .sseEvents:
+            return LocalServerRouteExecution(
+                response: LocalHTTPErrorResponses.invalidRequest(
+                    message: "SSE events endpoint requires persistent connection."
+                )
+            )
+        case .websocket:
+            return LocalServerRouteExecution(
+                response: LocalHTTPErrorResponses.invalidRequest(
+                    message: "WebSocket endpoint requires persistent connection."
+                )
+            )
         case .notFound:
             return LocalServerRouteExecution(response: .notFound())
         }

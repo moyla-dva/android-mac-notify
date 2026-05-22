@@ -15,6 +15,7 @@ struct LocalDiscoveryHandler: Sendable {
         endpoint: LocalServerEndpoint?,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String?,
         now: Int64
     ) throws -> HTTPResponse {
         let response = DiscoveryResponse(
@@ -23,7 +24,8 @@ struct LocalDiscoveryHandler: Sendable {
             macDeviceId: macDeviceId,
             macDisplayName: macDisplayName,
             port: endpoint?.port ?? defaultPort,
-            serverTime: now
+            serverTime: now,
+            tlsSha256Fingerprint: tlsSha256Fingerprint
         )
         return try .json(response, statusCode: 200, reasonPhrase: "OK")
     }

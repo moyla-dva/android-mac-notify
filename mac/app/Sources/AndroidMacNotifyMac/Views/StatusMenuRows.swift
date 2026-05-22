@@ -6,155 +6,160 @@ struct MenuNotificationRow: View {
     var compact = false
 
     var body: some View {
-        let presentation = NotificationActionPresentation(
-            summary: summary,
-            actions: actionCandidates
-        )
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(cardCategoryText)
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(RelayMacTheme.mutedText)
+                Spacer()
+                Text(summary.receivedRelativeText)
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(RelayMacTheme.mutedText)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
 
-        HStack(alignment: .top, spacing: 12) {
-            MenuActionGlyph(
-                label: glyphText,
-                color: presentation.color,
-                fill: glyphFill
-            )
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(sourceLine)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(RelayMacTheme.secondaryText)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(summary.title)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(RelayMacTheme.primaryText)
                     .lineLimit(1)
 
-                actionContent(presentation: presentation)
-
-                if !actionCandidates.isEmpty {
-                    NotificationActionList(
-                        summary: summary,
-                        appState: appState,
-                        compact: true,
-                        hidingCompletedActions: false
-                    )
+                if let code = summary.verificationCode {
+                    highlightCode(in: summary.primaryPreview, code: code)
+                        .font(.system(size: 11))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                } else {
+                    Text(summary.primaryPreview)
+                        .font(.system(size: 11))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                        .lineLimit(2)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
 
-            Text(summary.receivedDate, style: .time)
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(RelayMacTheme.secondaryText)
-                .padding(.top, 2)
+            Divider()
+                .overlay(typeColor.opacity(0.18))
+
+            HStack(spacing: 0) {
+                if let primaryAction = actionCandidates.first {
+                    Button {
+                        appState.execute(action: primaryAction, from: summary)
+                    } label: {
+                        Text(buttonTitle(for: primaryAction))
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(typeColor)
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider()
+                        .frame(height: 32)
+                        .overlay(typeColor.opacity(0.18))
+                }
+
+                Button {
+                    appState.clearNotification(summary)
+                } label: {
+                    Text("忽略")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .padding(.horizontal, 2)
-        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(typeColor.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(typeColor.opacity(0.24), lineWidth: 1)
+        )
+        .padding(.vertical, 4)
     }
 
-    @ViewBuilder
-    private func actionContent(presentation: NotificationActionPresentation) -> some View {
-        if let verificationCode = summary.verificationCode {
-            Text("验证码 \(verificationCode)")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(RelayMacTheme.primaryText)
-                .textSelection(.enabled)
-                .lineLimit(1)
-        } else {
-            Text(primaryLine(presentation: presentation))
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(primaryTone)
-                .lineLimit(compact ? 1 : 2)
+    private func highlightCode(in text: String, code: String) -> Text {
+        guard let range = text.range(of: code) else {
+            return Text(text)
         }
-
-        if let secondaryLine {
-            Text(secondaryLine)
-                .font(.caption2)
-                .foregroundStyle(RelayMacTheme.secondaryText)
-                .lineLimit(2)
-        }
+        let before = String(text[..<range.lowerBound])
+        let after = String(text[range.upperBound...])
+        return Text(before)
+            + Text(code).foregroundColor(RelayMacTheme.warning).bold()
+            + Text(after)
     }
 
-    private var hidingCompletedActions: Bool {
-        !compact
+    private func buttonTitle(for action: ActionCandidate) -> String {
+        if action.kind == .copyVerificationCode, let code = summary.verificationCode {
+            return "一键拷贝 \(code)"
+        }
+        return action.title
     }
 
     private var actionCandidates: [ActionCandidate] {
         appState.visibleActionCandidates(
             for: summary,
-            hidingCompletedActions: hidingCompletedActions
+            hidingCompletedActions: !compact
         )
     }
 
-    private var glyphText: String {
+    private var cardCategoryText: String {
+        switch typeText {
+        case "CODE":
+            return "SMS MESSAGING"
+        case "LINK":
+            return "LINK DETECTED"
+        case "FILE":
+            return "FILE RECEIVED"
+        case "BLOCKED":
+            return "SPAM FILTER"
+        case "SYSTEM":
+            return "SYSTEM EVENT"
+        default:
+            return "INCOMING TEXT"
+        }
+    }
+
+    private var typeText: String {
         if summary.verificationCode != nil {
-            return "#"
+            return "CODE"
         }
         if summary.ruleDecision.reasonCodes.contains("link_detected") {
-            return "↗"
+            return "LINK"
         }
         if summary.isSharedFileReceipt {
-            return "F"
+            return "FILE"
         }
         if summary.isLowValueHistoryOnly {
-            return "·"
+            return "BLOCKED"
         }
-        return "•"
+        if summary.displayAppName.lowercased().contains("system") || summary.displayAppName.lowercased().contains("heartbeat") {
+            return "SYSTEM"
+        }
+        return "TEXT"
     }
 
-    private var glyphFill: Color {
-        if summary.verificationCode != nil {
-            return RelayMacTheme.warningMuted
-        }
-        if summary.ruleDecision.reasonCodes.contains("link_detected") {
-            return RelayMacTheme.action.opacity(0.14)
-        }
-        if summary.isSharedFileReceipt {
-            return RelayMacTheme.accent.opacity(0.14)
-        }
-        return RelayMacTheme.surfaceMuted
-    }
-
-    private var sourceLine: String {
-        if let verificationSenderLabel = summary.verificationSenderLabel, !verificationSenderLabel.isEmpty {
-            return "\(summary.displayAppName) · \(verificationSenderLabel)"
-        }
-        return presentationSourceLine
-    }
-
-    private var presentationSourceLine: String {
-        let parts = summary.displaySourceTitle.split(separator: "·").map {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        guard parts.count >= 2 else {
-            return summary.displaySourceTitle
-        }
-        return "\(parts[0]) · \(parts[1])"
-    }
-
-    private func primaryLine(presentation: NotificationActionPresentation) -> String {
-        if summary.ruleDecision.reasonCodes.contains("link_detected") {
-            return presentation.preview
-        }
-        if summary.isSharedFileReceipt {
-            return summary.title
-        }
-        return presentation.title
-    }
-
-    private var secondaryLine: String? {
-        if summary.verificationCode != nil {
-            return summary.primaryPreview
-        }
-        if summary.ruleDecision.reasonCodes.contains("link_detected") {
-            return nil
-        }
-        if summary.isSharedFileReceipt, let size = summary.sharedFileSizeText {
-            return "\(summary.displayAppName) · 分享 · \(size)"
-        }
-        let preview = summary.primaryPreview.trimmingCharacters(in: .whitespacesAndNewlines)
-        return preview.isEmpty ? nil : preview
-    }
-
-    private var primaryTone: Color {
-        if summary.isLowValueHistoryOnly {
+    private var typeColor: Color {
+        switch typeText {
+        case "CODE":
+            return RelayMacTheme.warning
+        case "LINK":
+            return RelayMacTheme.action
+        case "FILE":
+            return RelayMacTheme.accent
+        case "BLOCKED":
+            return RelayMacTheme.danger
+        case "SYSTEM":
+            return Color(red: 0.62, green: 0.44, blue: 0.78)
+        default:
             return RelayMacTheme.secondaryText
         }
-        return RelayMacTheme.primaryText
     }
 }
 
@@ -269,40 +274,69 @@ struct MenuPairingRow: View {
     @ObservedObject var appState: AppState
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            MenuActionGlyph(
-                label: "?",
-                color: RelayMacTheme.warning,
-                fill: RelayMacTheme.warningMuted
-            )
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("PAIRING REQUEST")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(RelayMacTheme.mutedText)
+                Spacer()
+                Text("WAITING")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(RelayMacTheme.warning)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(request.device.displayName)
-                    .font(.callout.weight(.semibold))
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(RelayMacTheme.primaryText)
                 Text("这台手机请求开始接力。批准后会进入已信任设备。")
-                    .font(.caption)
+                    .font(.system(size: 11))
                     .foregroundStyle(RelayMacTheme.secondaryText)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
 
-                HStack(spacing: 6) {
-                    Button("拒绝", role: .destructive) {
-                        appState.rejectPairingRequest(request)
-                    }
-                    .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .ghost)))
+            Divider()
+                .overlay(RelayMacTheme.warning.opacity(0.18))
 
-                    Button("允许") {
-                        appState.approvePairingRequest(request)
-                    }
-                    .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .green)))
+            HStack(spacing: 0) {
+                Button {
+                    appState.approvePairingRequest(request)
+                } label: {
+                    Text("允许")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(RelayMacTheme.warning)
+                        .frame(maxWidth: .infinity, minHeight: 32)
                 }
+                .buttonStyle(.plain)
+
+                Divider()
+                    .frame(height: 32)
+                    .overlay(RelayMacTheme.warning.opacity(0.18))
+
+                Button {
+                    appState.rejectPairingRequest(request)
+                } label: {
+                    Text("拒绝")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .background(RelayMacTheme.warningMuted, in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(RelayMacTheme.warning.opacity(0.04))
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(RelayMacTheme.warning.opacity(0.18), lineWidth: 1)
+                .stroke(RelayMacTheme.warning.opacity(0.24), lineWidth: 1)
         )
+        .padding(.vertical, 4)
     }
 }
 

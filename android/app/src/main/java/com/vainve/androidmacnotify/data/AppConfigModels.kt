@@ -14,6 +14,12 @@ data class AppConfig(
     val macReachabilityStatus: MacReachabilityStatus,
     val macReachabilityCheckedAt: Long,
     val macReachabilityMessage: String?,
+    val pendingMacOutboundFiles: List<MacOutboundFileUi> = emptyList(),
+    val isCheckingMacOutboundFiles: Boolean = false,
+    val isReceivingMacOutboundFile: Boolean = false,
+    val macOutboundStatus: String? = null,
+    val tlsSha256Fingerprint: String? = null,
+    val pairedWifiSsid: String? = null,
 )
 
 enum class MacReachabilityStatus {

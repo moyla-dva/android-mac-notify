@@ -12,6 +12,9 @@ import com.vainve.androidmacnotify.network.RelayApi
 import com.vainve.androidmacnotify.network.isRetryableRelayFailure
 import com.vainve.androidmacnotify.relay.MacReachabilityPolicy
 import com.vainve.androidmacnotify.relay.MacReachabilityUpdate
+import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileCoordinator
+import com.vainve.androidmacnotify.ui.transfer.RelayMacOutboundFileClient
+import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileReceiver
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +38,9 @@ class NotificationRelayService : NotificationListenerService() {
     private lateinit var appConfigStore: AppConfigStore
     private lateinit var heartbeatCoordinator: RelayHeartbeatCoordinator
     private lateinit var payloadBuilder: NotificationRelayPayloadBuilder
-    private val relayApi = RelayApi()
+    private lateinit var macOutboundFileCoordinator: MacOutboundFileCoordinator
+    private lateinit var outboundSyncCoordinator: RelayWebSocketService
+    private lateinit var relayApi: RelayApi
     private var retryJob: Job? = null
     @Volatile
     private var cachedConfig: AppConfig? = null
@@ -47,6 +52,7 @@ class NotificationRelayService : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         appConfigStore = AppConfigStore(applicationContext)
+        relayApi = RelayApi(appConfigStore)
         payloadBuilder = NotificationRelayPayloadBuilder(applicationContext)
         heartbeatCoordinator = RelayHeartbeatCoordinator(
             context = applicationContext,
@@ -55,6 +61,19 @@ class NotificationRelayService : NotificationListenerService() {
             scope = serviceScope,
             currentConfig = ::currentConfig,
             flushPendingNotificationsIfDue = ::flushPendingNotificationsIfDue,
+        )
+        macOutboundFileCoordinator = MacOutboundFileCoordinator(
+            client = RelayMacOutboundFileClient(relayApi),
+            saveDownloadedFile = MacOutboundFileReceiver(applicationContext)::save,
+            configStore = appConfigStore,
+            cacheDir = applicationContext.cacheDir,
+            scope = serviceScope,
+        )
+        outboundSyncCoordinator = RelayWebSocketService(
+            context = applicationContext,
+            configStore = appConfigStore,
+            macOutboundFileCoordinator = macOutboundFileCoordinator,
+            scope = serviceScope,
         )
         RelayForegroundStatus.start(this)
         serviceScope.launch {
@@ -66,9 +85,11 @@ class NotificationRelayService : NotificationListenerService() {
             }
         }
         heartbeatCoordinator.start()
+        outboundSyncCoordinator.start()
     }
 
     override fun onDestroy() {
+        outboundSyncCoordinator.stop()
         serviceScope.cancel()
         super.onDestroy()
     }

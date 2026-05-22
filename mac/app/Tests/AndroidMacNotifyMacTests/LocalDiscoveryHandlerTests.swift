@@ -15,6 +15,7 @@ struct LocalDiscoveryHandlerTests {
             endpoint: LocalServerEndpoint(host: "192.168.1.8", port: 4567),
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 123
         )
         let response = try decodeDiscovery(from: result)
@@ -40,6 +41,7 @@ struct LocalDiscoveryHandlerTests {
             endpoint: nil,
             macDeviceId: "mac-test",
             macDisplayName: "Test Mac",
+            tlsSha256Fingerprint: "fingerprint-test",
             now: 123
         )
         let response = try decodeDiscovery(from: result)

@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Security
 
 struct LocalServerListenerFactory: Sendable {
     private final class ListenerStartBox: @unchecked Sendable {
@@ -19,6 +20,7 @@ struct LocalServerListenerFactory: Sendable {
         port: Int,
         macDeviceId: String,
         macDisplayName: String,
+        identity: SecIdentity?,
         onConnection: @escaping @Sendable (NWConnection) -> Void,
         onFailedAfterReady: @escaping @Sendable (String) -> Void
     ) async throws -> StartedListener {
@@ -26,7 +28,19 @@ struct LocalServerListenerFactory: Sendable {
             throw LocalServerError.invalidPort
         }
 
-        let listener = try NWListener(using: .tcp, on: nwPort)
+        let parameters: NWParameters
+        if let identity = identity {
+            let tlsOptions = NWProtocolTLS.Options()
+            let sec_options = tlsOptions.securityProtocolOptions
+            if let sec_identity = sec_identity_create(identity) {
+                sec_protocol_options_set_local_identity(sec_options, sec_identity)
+            }
+            parameters = NWParameters(tls: tlsOptions, tcp: .init())
+        } else {
+            parameters = .tcp
+        }
+
+        let listener = try NWListener(using: parameters, on: nwPort)
         listener.service = NWListener.Service(
             name: macDisplayName,
             type: bonjourServiceType,

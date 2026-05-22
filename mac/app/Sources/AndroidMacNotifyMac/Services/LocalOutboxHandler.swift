@@ -106,6 +106,27 @@ struct LocalOutboxHandler: Sendable {
             throw LocalHTTPRequestError.response(unavailableFileResponse())
         }
 
+        if let rangeHeader = headers["range"] {
+            if let parsedRange = parseRangeHeader(rangeHeader, fileSize: size) {
+                let (start, end) = parsedRange
+                let contentLength = end - start + 1
+                return HTTPFileResponse(
+                    statusCode: 206,
+                    reasonPhrase: "Partial Content",
+                    headers: [
+                        "Content-Type": record.mimeType ?? "application/octet-stream",
+                        "Content-Range": "bytes \(start)-\(end)/\(size)",
+                        "Content-Length": "\(contentLength)",
+                        "Connection": "close",
+                        "X-AMN-File-Id": record.id,
+                        "X-AMN-File-Name-B64": Data(record.fileName.utf8).base64EncodedString(),
+                    ],
+                    fileURL: url,
+                    range: start...end
+                )
+            }
+        }
+
         return HTTPFileResponse(
             statusCode: 200,
             reasonPhrase: "OK",
@@ -116,8 +137,43 @@ struct LocalOutboxHandler: Sendable {
                 "X-AMN-File-Id": record.id,
                 "X-AMN-File-Name-B64": Data(record.fileName.utf8).base64EncodedString(),
             ],
-            fileURL: url
+            fileURL: url,
+            range: nil
         )
+    }
+
+    private func parseRangeHeader(_ rangeHeader: String, fileSize: Int64) -> (Int64, Int64)? {
+        let prefix = "bytes="
+        guard rangeHeader.hasPrefix(prefix) else { return nil }
+        let rangeSpec = String(rangeHeader.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+        let parts = rangeSpec.components(separatedBy: "-")
+        guard parts.count == 2 else { return nil }
+
+        let startStr = parts[0].trimmingCharacters(in: .whitespaces)
+        let endStr = parts[1].trimmingCharacters(in: .whitespaces)
+
+        var start: Int64 = 0
+        var end: Int64 = fileSize - 1
+
+        if !startStr.isEmpty {
+            guard let s = Int64(startStr), s >= 0 else { return nil }
+            start = s
+        } else if !endStr.isEmpty {
+            guard let e = Int64(endStr), e >= 0 else { return nil }
+            start = max(0, fileSize - e)
+            end = fileSize - 1
+            return (start, end)
+        } else {
+            return nil
+        }
+
+        if !endStr.isEmpty {
+            guard let e = Int64(endStr), e >= start else { return nil }
+            end = min(e, fileSize - 1)
+        }
+
+        guard start < fileSize else { return nil }
+        return (start, end)
     }
 
     func handleAck(

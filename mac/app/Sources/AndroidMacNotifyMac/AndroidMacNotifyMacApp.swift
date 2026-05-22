@@ -1,17 +1,36 @@
 import SwiftUI
 
+@MainActor
+private final class AndroidMacNotifyMacAppDelegate: NSObject, NSApplicationDelegate {
+    static var appState: AppState?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let appState = Self.appState else {
+            return
+        }
+        StatusBarController.shared.configure(appState: appState)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+}
+
 @main
 struct AndroidMacNotifyMacApp: App {
-    @StateObject private var appState = AppState()
+    @NSApplicationDelegateAdaptor(AndroidMacNotifyMacAppDelegate.self) private var appDelegate
+    @StateObject private var appState: AppState
+
+    @MainActor
+    init() {
+        let appState = AppState()
+        _appState = StateObject(wrappedValue: appState)
+        AndroidMacNotifyMacAppDelegate.appState = appState
+    }
 
     var body: some Scene {
         WindowGroup("Android Mac Notify", id: "main") {
             MainWindowView(appState: appState)
-                .onAppear {
-                    Task { @MainActor in
-                        StatusBarController.shared.configure(appState: appState)
-                    }
-                }
         }
         .defaultSize(width: 860, height: 680)
         .windowToolbarStyle(.unified)

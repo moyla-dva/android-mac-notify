@@ -23,6 +23,7 @@ struct LocalPairingHandler: Sendable {
         approvalStore: inout LocalPairingApprovalStore,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String?,
         now: Int64,
         requestIdFactory: () -> String
     ) throws -> LocalPairingRouteResult {
@@ -37,6 +38,7 @@ struct LocalPairingHandler: Sendable {
                         request: existing.request,
                         macDeviceId: macDeviceId,
                         macDisplayName: macDisplayName,
+                        tlsSha256Fingerprint: tlsSha256Fingerprint,
                         serverTime: now
                     ),
                     statusCode: 202,
@@ -62,6 +64,7 @@ struct LocalPairingHandler: Sendable {
                     request: approvalRequest,
                     macDeviceId: macDeviceId,
                     macDisplayName: macDisplayName,
+                    tlsSha256Fingerprint: tlsSha256Fingerprint,
                     serverTime: now
                 ),
                 statusCode: 202,
@@ -79,6 +82,7 @@ struct LocalPairingHandler: Sendable {
         approvalStore: inout LocalPairingApprovalStore,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String?,
         now: Int64
     ) throws -> LocalPairingRouteResult {
         let events = expiredApprovalEvents(
@@ -119,7 +123,8 @@ struct LocalPairingHandler: Sendable {
             macDisplayName: macDisplayName,
             serverTime: now,
             message: LocalPairingApprovalStore.message(for: record.request.status),
-            registration: record.registration
+            registration: record.registration,
+            tlsSha256Fingerprint: tlsSha256Fingerprint
         )
         return try LocalPairingRouteResult(
             response: .json(response, statusCode: 200, reasonPhrase: "OK"),
@@ -135,6 +140,7 @@ struct LocalPairingHandler: Sendable {
         deviceRegistry: inout LocalDeviceRegistry,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String?,
         now: Int64,
         deviceTokenFactory: () -> String,
         pairingTokenFactory: @Sendable () -> String
@@ -160,7 +166,8 @@ struct LocalPairingHandler: Sendable {
             deviceToken: registeredDevice.deviceToken,
             macDeviceId: macDeviceId,
             macDisplayName: macDisplayName,
-            serverTime: now
+            serverTime: now,
+            tlsSha256Fingerprint: tlsSha256Fingerprint
         )
         return try LocalPairingRouteResult(
             response: .json(response, statusCode: 200, reasonPhrase: "OK"),
@@ -176,6 +183,7 @@ struct LocalPairingHandler: Sendable {
         deviceRegistry: inout LocalDeviceRegistry,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String?,
         now: Int64,
         deviceTokenFactory: () -> String
     ) -> LocalPairingActionResult {
@@ -196,7 +204,8 @@ struct LocalPairingHandler: Sendable {
             deviceToken: registeredDevice.deviceToken,
             macDeviceId: macDeviceId,
             macDisplayName: macDisplayName,
-            serverTime: now
+            serverTime: now,
+            tlsSha256Fingerprint: tlsSha256Fingerprint
         )
 
         guard let approvedRecord = approvalStore.approve(requestId: requestId, registration: registration) else {
@@ -237,6 +246,7 @@ struct LocalPairingHandler: Sendable {
         request: PairingApprovalRequest,
         macDeviceId: String,
         macDisplayName: String,
+        tlsSha256Fingerprint: String?,
         serverTime: Int64
     ) -> PairApprovalStartResponse {
         PairApprovalStartResponse(
@@ -246,7 +256,8 @@ struct LocalPairingHandler: Sendable {
             macDisplayName: macDisplayName,
             expiresAt: request.expiresAt,
             serverTime: serverTime,
-            pollAfterMillis: approvalPollAfterMillis
+            pollAfterMillis: approvalPollAfterMillis,
+            tlsSha256Fingerprint: tlsSha256Fingerprint
         )
     }
 

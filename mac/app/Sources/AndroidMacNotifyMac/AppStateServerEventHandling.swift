@@ -98,54 +98,16 @@ extension AppState {
             writeDiagnosticState()
 
         case let .notificationAccepted(summary):
-            let now = Int64(Date().timeIntervalSince1970 * 1000)
-            apply(
-                notificationEventProjection: AppNotificationEventProjector.accepted(
-                    summary: summary,
-                    currentNotificationsReceived: notificationsReceived,
-                    recentNotifications: recentNotifications,
-                    transientActionSummaries: transientActionSummaries,
-                    now: now
-                )
-            )
-            updateStatusCardIfNeeded(from: summary)
-            markConnectedIfPairedDeviceExists()
-            clearNetworkUnavailableErrorIfNeeded()
-            print("[AndroidMacNotifyMac] notification accepted: \(summary.appName) \(summary.title)")
-            writeDiagnosticState()
-            publishActionPromptIfNeeded(for: summary)
+            handleNotificationAccepted(summary)
 
         case .sharedText:
             break
 
         case let .sharedFileTransferUpdated(status):
-            apply(
-                sharedFileTransferProjection: AppSharedFileEventProjector.transferUpdated(
-                    status: status
-                )
-            )
-            if status.stage == .receiving {
-                markConnectedIfPairedDeviceExists()
-                clearNetworkUnavailableErrorIfNeeded()
-            }
-            writeDiagnosticState()
+            handleSharedFileTransferUpdated(status)
 
         case let .sharedFile(receipt):
-            let now = Int64(Date().timeIntervalSince1970 * 1000)
-            let projection = AppSharedFileEventProjector.received(
-                receipt: receipt,
-                currentNotificationsReceived: notificationsReceived,
-                recentNotifications: recentNotifications,
-                transientActionSummaries: transientActionSummaries,
-                now: now
-            )
-            apply(sharedFileReceiptProjection: projection)
-            markConnectedIfPairedDeviceExists()
-            clearNetworkUnavailableErrorIfNeeded()
-            writeDiagnosticState()
-            if AppSharedFilePromptPolicy.shouldPublishActionPrompt(for: receipt) {
-                publishActionPromptIfNeeded(for: projection.summary)
-            }
+            handleSharedFile(receipt)
 
         case let .outboundFileDelivered(_, file):
             handleOutboundFileDelivered(file)
@@ -153,5 +115,60 @@ extension AppState {
         case let .serverFailed(message):
             applyLocalServerFailure(message: message)
         }
+    }
+
+    private func handleNotificationAccepted(_ summary: LocalNotificationSummary) {
+        apply(
+            notificationEventProjection: AppNotificationEventProjector.accepted(
+                summary: summary,
+                currentNotificationsReceived: notificationsReceived,
+                recentNotifications: recentNotifications,
+                transientActionSummaries: transientActionSummaries,
+                now: nowMillis()
+            )
+        )
+        updateStatusCardIfNeeded(from: summary)
+        markPairedDeviceActivity()
+        print("[AndroidMacNotifyMac] notification accepted: \(summary.appName) \(summary.title)")
+        writeDiagnosticState()
+        publishActionPromptIfNeeded(for: summary)
+    }
+
+    private func handleSharedFileTransferUpdated(_ status: SharedFileReceiveStatus) {
+        apply(
+            sharedFileTransferProjection: AppSharedFileEventProjector.transferUpdated(
+                status: status
+            )
+        )
+        if status.stage == .receiving {
+            markPairedDeviceActivity()
+        }
+        writeDiagnosticState()
+    }
+
+    private func handleSharedFile(_ receipt: SharedFileReceipt) {
+        let projection = AppSharedFileEventProjector.received(
+            receipt: receipt,
+            currentNotificationsReceived: notificationsReceived,
+            recentNotifications: recentNotifications,
+            transientActionSummaries: transientActionSummaries,
+            now: nowMillis()
+        )
+        apply(sharedFileReceiptProjection: projection)
+        markPairedDeviceActivity()
+        writeDiagnosticState()
+        if AppSharedFilePromptPolicy.shouldPublishActionPrompt(for: receipt) {
+            publishActionPromptIfNeeded(for: projection.summary)
+        }
+    }
+
+    private func markPairedDeviceActivity() {
+        apply(
+            pairedDeviceActivityProjection: AppPairedDeviceActivityProjector.project(
+                pairedDeviceName: pairedDeviceName,
+                lastError: lastError,
+                networkUnavailableMessage: AppState.networkUnavailableErrorMessage
+            )
+        )
     }
 }
