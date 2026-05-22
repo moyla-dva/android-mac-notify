@@ -56,7 +56,7 @@ enum ActionClassifier {
 
         let verificationContext = VerificationCodeExtractor.extract(
             from: payload.title,
-            text: payload.text,
+            text: payload.searchText,
             appName: payload.appName
         )
 
@@ -231,5 +231,16 @@ enum ActionClassifier {
         }
 
         return links
+    }
+}
+
+private extension NotificationPayload {
+    var searchText: String {
+        guard let decisionText = decisionText?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !decisionText.isEmpty
+        else {
+            return text
+        }
+        return decisionText
     }
 }

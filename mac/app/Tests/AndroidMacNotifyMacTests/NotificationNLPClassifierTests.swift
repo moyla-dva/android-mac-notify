@@ -42,6 +42,19 @@ struct NotificationNLPClassifierTests {
     }
 
     @Test
+    func testTelegramResourcePromotionClassifiesAsMarketing() {
+        let classifier = NotificationNLPClassifier.shared
+
+        let category = classifier.classify(
+            title: "秋月资源分享社-破解软件VPN",
+            text: "推荐一个大家都在用的暗网资源搜索频道，分享一个软件资源分享频道。下载地址：夸克盘 / 蓝奏云。",
+            appName: "Telegram"
+        )
+
+        #expect(category == .marketing)
+    }
+
+    @Test
     func testMarketingClassification() {
         let classifier = NotificationNLPClassifier.shared
 

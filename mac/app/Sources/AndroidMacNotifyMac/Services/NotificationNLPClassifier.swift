@@ -87,6 +87,12 @@ final class NotificationNLPClassifier: @unchecked Sendable {
             return .verificationCode
         }
 
+        let chatApps = [
+            "微信", "wechat", "qq", "tim", "telegram", "org.telegram", "com.tencent.mm",
+            "钉钉", "dingtalk", "飞书", "lark", "信使"
+        ]
+        let isChatApp = chatApps.contains { normalizedAppName.contains($0) }
+
         // 2. High confidence marketing noise detection
         let marketingKeywords = [
             "金币", "奖励", "红包", "优惠", "秒杀", "福利", "促销", "会员", "抽奖", "领券",
@@ -94,11 +100,19 @@ final class NotificationNLPClassifier: @unchecked Sendable {
             "抢购", "代金券", "免费领", "借呗", "额度", "贷款", "理财", "年化", "收益"
         ]
         let marketingMatchCount = marketingKeywords.filter { combined.contains($0) }.count
+        let resourcePromotionKeywords = [
+            "破解软件", "破解版", "破解资源", "资源分享", "资源搜索", "暗网资源",
+            "免费下载", "下载地址", "网盘下载", "蓝奏云", "夸克盘", "白嫖", "vpn"
+        ]
+        let resourcePromotionMatchCount = resourcePromotionKeywords.filter { combined.contains($0) }.count
 
         let deliveryApps = ["美团", "meituan", "饿了么", "ele.me", "淘宝", "taobao", "京东", "jd", "拼多多", "pinduoduo"]
         let isDeliveryApp = deliveryApps.contains { normalizedAppName.contains($0) }
 
-        if marketingMatchCount >= 2 || (isDeliveryApp && marketingMatchCount >= 1) {
+        if marketingMatchCount >= 2 ||
+            resourcePromotionMatchCount >= 2 ||
+            (isDeliveryApp && marketingMatchCount >= 1) ||
+            (isChatApp && resourcePromotionMatchCount >= 1 && marketingMatchCount >= 1) {
             return .marketing
         }
 
@@ -115,12 +129,6 @@ final class NotificationNLPClassifier: @unchecked Sendable {
         }
 
         // 4. Instant Messaging (Chat) detection
-        let chatApps = [
-            "微信", "wechat", "qq", "tim", "telegram", "org.telegram", "com.tencent.mm",
-            "钉钉", "dingtalk", "飞书", "lark", "信使"
-        ]
-        let isChatApp = chatApps.contains { normalizedAppName.contains($0) }
-
         if isChatApp {
             return .chat
         }

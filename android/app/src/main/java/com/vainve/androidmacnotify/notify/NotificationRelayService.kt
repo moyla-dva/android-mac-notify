@@ -5,6 +5,7 @@ import android.service.notification.StatusBarNotification
 import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.AppConfigStore
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.data.NotificationRelaySkipDiagnostic
 import com.vainve.androidmacnotify.data.PendingNotificationEvent
 import com.vainve.androidmacnotify.data.RelayActivityRecord
 import com.vainve.androidmacnotify.network.NotificationRelayPayload
@@ -114,16 +115,25 @@ class NotificationRelayService : NotificationListenerService() {
         val title = payloadBuilder.title(source.notification)
         val text = payloadBuilder.text(source.notification)
         val decisionText = payloadBuilder.decisionText(source.notification, title, text)
-        val relayDecision = AndroidNotificationRelayGate.decide(
-            AndroidNotificationRelayInput(
-                packageName = source.packageName,
-                title = title,
-                text = decisionText,
-                category = source.notification.category,
-                isOngoing = source.isOngoing,
-            )
+        val relayInput = AndroidNotificationRelayInput(
+            packageName = source.packageName,
+            title = title,
+            text = decisionText,
+            category = source.notification.category,
+            isOngoing = source.isOngoing,
         )
-        if (!relayDecision.shouldRelay) return
+        val relayDecision = AndroidNotificationRelayGate.decide(relayInput)
+        if (!relayDecision.shouldRelay) {
+            recordNotificationSkipDiagnostic(
+                source = source,
+                relayInput = relayInput,
+                decision = relayDecision,
+                title = title,
+                text = text,
+                decisionText = decisionText,
+            )
+            return
+        }
 
         serviceScope.launch {
             val config = currentConfig()
@@ -136,7 +146,13 @@ class NotificationRelayService : NotificationListenerService() {
                 schedulePendingRetry()
             }
 
-            val payload = payloadBuilder.build(source, config.deviceId, title, text)
+            val payload = payloadBuilder.build(
+                source = source,
+                deviceId = config.deviceId,
+                title = title,
+                text = text,
+                decisionText = decisionText,
+            )
 
             sendOrQueue(config, deviceToken, payload)
         }
@@ -159,6 +175,32 @@ class NotificationRelayService : NotificationListenerService() {
         lastServiceActiveRecordedAt = now
         serviceScope.launch {
             appConfigStore.recordNotificationServiceActive(now)
+        }
+    }
+
+    private fun recordNotificationSkipDiagnostic(
+        source: StatusBarNotification,
+        relayInput: AndroidNotificationRelayInput,
+        decision: AndroidNotificationRelayDecision,
+        title: String,
+        text: String,
+        decisionText: String,
+    ) {
+        val signals = AndroidNotificationRelayGate.signals(relayInput)
+        val diagnostic = NotificationRelaySkipDiagnostic(
+            packageName = source.packageName,
+            reason = decision.reason.name,
+            titleLength = title.length,
+            textLength = text.length,
+            decisionTextLength = decisionText.length,
+            hasVerificationKeyword = signals.hasVerificationKeyword,
+            hasCodeToken = signals.hasCodeToken,
+            isOngoing = source.isOngoing,
+            category = source.notification.category,
+            recordedAt = System.currentTimeMillis(),
+        )
+        serviceScope.launch {
+            appConfigStore.recordNotificationRelaySkipDiagnostic(diagnostic)
         }
     }
 
@@ -302,6 +344,7 @@ private fun NotificationRelayPayload.toPendingNotificationEvent(): PendingNotifi
         appName = appName,
         title = title,
         text = text,
+        decisionText = decisionText,
         postedAt = postedAt,
         notificationKey = notificationKey,
     )
@@ -315,6 +358,7 @@ private fun PendingNotificationEvent.toRelayPayload(): NotificationRelayPayload 
         appName = appName,
         title = title,
         text = text,
+        decisionText = decisionText,
         postedAt = postedAt,
         notificationKey = notificationKey,
     )

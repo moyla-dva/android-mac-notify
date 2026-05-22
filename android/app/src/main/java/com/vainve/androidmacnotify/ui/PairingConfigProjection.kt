@@ -3,6 +3,7 @@ package com.vainve.androidmacnotify.ui
 import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.data.NotificationRelaySkipDiagnostic
 import com.vainve.androidmacnotify.ui.transfer.updateFileTransfer
 
 internal data class PairingConfigProjection(
@@ -19,6 +20,7 @@ internal data class PairingConfigProjection(
     val macReachabilityStatus: MacReachabilityStatus,
     val macReachabilityCheckedAt: Long,
     val macReachabilityMessage: String?,
+    val latestNotificationSkipDiagnostic: NotificationRelaySkipDiagnostic?,
     val registrationStatus: String,
     val sharedFileTargetName: String?,
     val pendingMacOutboundFiles: List<MacOutboundFileUi>,
@@ -46,6 +48,7 @@ internal fun AppConfig.toPairingConfigProjection(): PairingConfigProjection {
         macReachabilityStatus = macReachabilityStatus,
         macReachabilityCheckedAt = macReachabilityCheckedAt,
         macReachabilityMessage = macReachabilityMessage,
+        latestNotificationSkipDiagnostic = latestNotificationSkipDiagnostic,
         registrationStatus = registrationStatusForConfig(),
         sharedFileTargetName = targetName,
         pendingMacOutboundFiles = pendingMacOutboundFiles,
@@ -72,6 +75,7 @@ internal fun PairingUiState.applyConfigProjection(
         macReachabilityStatus = projection.macReachabilityStatus,
         macReachabilityCheckedAt = projection.macReachabilityCheckedAt,
         macReachabilityMessage = projection.macReachabilityMessage,
+        latestNotificationSkipDiagnostic = projection.latestNotificationSkipDiagnostic,
         registration = registration.copy(
             status = if (keepsTransientRegistrationStatus(projection)) {
                 registration.status

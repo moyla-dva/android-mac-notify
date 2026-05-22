@@ -67,8 +67,32 @@ struct NotificationEventPayload: Codable, Sendable {
     let appName: String
     let title: String
     let text: String
+    let decisionText: String?
     let postedAt: Int64
     let notificationKey: String
+
+    init(
+        eventId: String,
+        deviceId: String,
+        appPackage: String,
+        appName: String,
+        title: String,
+        text: String,
+        decisionText: String? = nil,
+        postedAt: Int64,
+        notificationKey: String
+    ) {
+        self.eventId = eventId
+        self.deviceId = deviceId
+        self.appPackage = appPackage
+        self.appName = appName
+        self.title = title
+        self.text = text
+        let normalizedDecisionText = decisionText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.decisionText = normalizedDecisionText?.isEmpty == false ? normalizedDecisionText : nil
+        self.postedAt = postedAt
+        self.notificationKey = notificationKey
+    }
 }
 
 struct NotificationAcceptedResponse: Codable, Sendable {

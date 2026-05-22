@@ -8,6 +8,14 @@ private final class AndroidMacNotifyMacAppDelegate: NSObject, NSApplicationDeleg
         guard let appState = Self.appState else {
             return
         }
+        NotificationPresenter.configure { eventId, actionIdentifier in
+            Task { @MainActor in
+                appState.executeNotificationAction(eventId: eventId, actionIdentifier: actionIdentifier)
+            }
+        }
+        Task {
+            await NotificationPresenter.requestAuthorization()
+        }
         StatusBarController.shared.configure(appState: appState)
     }
 

@@ -61,6 +61,11 @@ internal object AppConfigCodecs {
                     .put("text", event.text)
                     .put("postedAt", event.postedAt)
                     .put("notificationKey", event.notificationKey)
+                    .apply {
+                        event.decisionText
+                            ?.takeIf { it.isNotBlank() && it != event.text }
+                            ?.let { put("decisionText", it) }
+                    }
             )
         }
         return array.toString()
@@ -81,6 +86,7 @@ internal object AppConfigCodecs {
                     appName = item.optString("appName"),
                     title = item.optString("title"),
                     text = item.optString("text"),
+                    decisionText = item.optString("decisionText").takeIf { it.isNotBlank() },
                     postedAt = item.optLong("postedAt"),
                     notificationKey = item.optString("notificationKey"),
                 )
@@ -132,6 +138,41 @@ internal object AppConfigCodecs {
             }
             records
         }.getOrDefault(emptyList())
+    }
+
+    fun encodeNotificationRelaySkipDiagnostic(diagnostic: NotificationRelaySkipDiagnostic): String {
+        return JSONObject()
+            .put("packageName", diagnostic.packageName)
+            .put("reason", diagnostic.reason)
+            .put("titleLength", diagnostic.titleLength)
+            .put("textLength", diagnostic.textLength)
+            .put("decisionTextLength", diagnostic.decisionTextLength)
+            .put("hasVerificationKeyword", diagnostic.hasVerificationKeyword)
+            .put("hasCodeToken", diagnostic.hasCodeToken)
+            .put("isOngoing", diagnostic.isOngoing)
+            .put("category", diagnostic.category.orEmpty())
+            .put("recordedAt", diagnostic.recordedAt)
+            .toString()
+    }
+
+    fun decodeNotificationRelaySkipDiagnostic(rawJson: String?): NotificationRelaySkipDiagnostic? {
+        if (rawJson.isNullOrBlank()) return null
+
+        return runCatching {
+            val item = JSONObject(rawJson)
+            NotificationRelaySkipDiagnostic(
+                packageName = item.optString("packageName"),
+                reason = item.optString("reason"),
+                titleLength = item.optInt("titleLength"),
+                textLength = item.optInt("textLength"),
+                decisionTextLength = item.optInt("decisionTextLength"),
+                hasVerificationKeyword = item.optBoolean("hasVerificationKeyword"),
+                hasCodeToken = item.optBoolean("hasCodeToken"),
+                isOngoing = item.optBoolean("isOngoing"),
+                category = item.optString("category").takeIf { it.isNotBlank() },
+                recordedAt = item.optLong("recordedAt"),
+            ).takeIf { it.packageName.isNotBlank() && it.reason.isNotBlank() }
+        }.getOrNull()
     }
 
     fun encodeSharedFileDeliveryRecords(records: List<SharedFileDeliveryRecord>): String {

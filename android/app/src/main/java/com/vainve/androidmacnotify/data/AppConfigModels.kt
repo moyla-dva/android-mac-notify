@@ -20,6 +20,7 @@ data class AppConfig(
     val macOutboundStatus: String? = null,
     val tlsSha256Fingerprint: String? = null,
     val pairedWifiSsid: String? = null,
+    val latestNotificationSkipDiagnostic: NotificationRelaySkipDiagnostic? = null,
 )
 
 enum class MacReachabilityStatus {
@@ -38,6 +39,7 @@ data class PendingNotificationEvent(
     val appName: String,
     val title: String,
     val text: String,
+    val decisionText: String? = null,
     val postedAt: Long,
     val notificationKey: String,
 )
@@ -50,6 +52,19 @@ data class RelayActivityRecord(
     val text: String,
     val postedAt: Long,
     val relayedAt: Long,
+)
+
+data class NotificationRelaySkipDiagnostic(
+    val packageName: String,
+    val reason: String,
+    val titleLength: Int,
+    val textLength: Int,
+    val decisionTextLength: Int,
+    val hasVerificationKeyword: Boolean,
+    val hasCodeToken: Boolean,
+    val isOngoing: Boolean,
+    val category: String?,
+    val recordedAt: Long,
 )
 
 enum class SharedFileDeliveryRecordStatus {

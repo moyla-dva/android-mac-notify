@@ -62,6 +62,29 @@ struct LocalNotificationIngestStoreTests {
     }
 
     @Test
+    func testDecisionTextCanCreateVerificationCodeActionWithoutPersistingBody() {
+        var store = LocalNotificationIngestStore()
+        let payload = notificationPayload(
+            eventId: "event-decision-text-code",
+            appPackage: "com.android.mms",
+            appName: "短信",
+            title: "1069",
+            text: "",
+            decisionText: "1069\n您的验证码是 778899，请在 5 分钟内完成登录。"
+        )
+
+        let result = store.ingest(payload: payload, receivedAt: 1_000)
+        let summary = result.acceptedSummary
+
+        #expect(summary?.text == "")
+        #expect(summary?.verificationCode == "778899")
+        #expect(summary?.visibleActionCandidates.map(\.kind) == [.copyVerificationCode])
+        #expect(summary?.routesToActionInbox == true)
+        #expect(summary.map(NotificationPresenter.shouldPresent(summary:)) == true)
+        #expect(store.storedSummaries.isEmpty)
+    }
+
+    @Test
     func testDeliveryNotificationRoutesToStatusCardAndHistory() {
         var store = LocalNotificationIngestStore()
         let payload = notificationPayload(
@@ -79,6 +102,29 @@ struct LocalNotificationIngestStoreTests {
         #expect(summary?.ruleDecision.statusCardPolicy == .quietUpdate)
         #expect(summary?.ruleDecision.reasonCodes.contains("delivery_status_update") == true)
         #expect(store.storedSummaries.map(\.eventId) == ["event-delivery"])
+    }
+
+    @Test
+    func testTelegramResourcePromotionRoutesToSilentHistoryOnly() {
+        var store = LocalNotificationIngestStore()
+        let payload = notificationPayload(
+            eventId: "event-telegram-resource-promo",
+            appPackage: "org.telegram.messenger.web",
+            appName: "Telegram",
+            title: "秋月资源分享社-破解软件VPN",
+            text: "推荐一个大家都在用的暗网资源搜索频道。下载地址：夸克盘 / 蓝奏云。"
+        )
+
+        let result = store.ingest(payload: payload, receivedAt: 1_000)
+        let summary = result.acceptedSummary
+
+        #expect(summary?.ruleDecision.reasonCodes.contains("nlp_category:marketing") == true)
+        #expect(summary?.ruleDecision.primarySurface == .history)
+        #expect(summary?.ruleDecision.interruptionLevel == InterruptionLevel.none)
+        #expect(summary?.ruleDecision.shouldPresentSystemNotification == false)
+        #expect(summary?.routesToActionInbox == false)
+        #expect(summary.map(NotificationPresenter.shouldPresent(summary:)) == false)
+        #expect(store.storedSummaries.map(\.eventId) == ["event-telegram-resource-promo"])
     }
 
     @Test
@@ -107,7 +153,8 @@ struct LocalNotificationIngestStoreTests {
         appPackage: String,
         appName: String,
         title: String,
-        text: String
+        text: String,
+        decisionText: String? = nil
     ) -> NotificationEventPayload {
         NotificationEventPayload(
             eventId: eventId,
@@ -116,6 +163,7 @@ struct LocalNotificationIngestStoreTests {
             appName: appName,
             title: title,
             text: text,
+            decisionText: decisionText,
             postedAt: 100,
             notificationKey: "key-\(eventId)"
         )

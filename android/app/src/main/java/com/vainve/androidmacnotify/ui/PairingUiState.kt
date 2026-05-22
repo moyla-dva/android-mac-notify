@@ -1,6 +1,7 @@
 package com.vainve.androidmacnotify.ui
 
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.data.NotificationRelaySkipDiagnostic
 import com.vainve.androidmacnotify.data.RelayActivityRecord
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.transfer.FileTransferUiState
@@ -22,6 +23,7 @@ data class PairingUiState(
     val macReachabilityStatus: MacReachabilityStatus = MacReachabilityStatus.Unknown,
     val macReachabilityCheckedAt: Long = 0L,
     val macReachabilityMessage: String? = null,
+    val latestNotificationSkipDiagnostic: NotificationRelaySkipDiagnostic? = null,
     val fileTransfer: FileTransferUiState = FileTransferUiState(),
     val recentRelayActivities: List<RelayActivityRecord> = emptyList(),
 )

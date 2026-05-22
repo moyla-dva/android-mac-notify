@@ -55,6 +55,44 @@ struct AppActionProjectionTests {
     }
 
     @Test
+    func testHistoryOnlyVisibleActionDoesNotPublishActionPrompt() {
+        let action = ActionCandidate(
+            actionId: "act_event-copy-text",
+            sourceEventId: "event-history-only",
+            kind: .copyText,
+            title: "复制文本",
+            value: "测试文本",
+            priority: .low,
+            payload: .text(value: "测试文本")
+        )
+        let summary = LocalNotificationSummary(
+            eventId: "event-history-only",
+            deviceId: "android-test",
+            appPackage: "com.android.mms",
+            appName: "短信",
+            title: "1069",
+            text: "普通短信",
+            receivedAt: 2,
+            verificationContext: nil,
+            actionCandidates: [action],
+            ruleDecision: RuleDecision(
+                shouldPresentSystemNotification: false,
+                historyPolicy: .record,
+                visibleActionIds: [action.actionId],
+                defaultActionId: action.actionId,
+                reasonCodes: ["nlp_category:normal"],
+                primarySurface: .history,
+                secondarySurfaces: [],
+                interruptionLevel: InterruptionLevel.none,
+                persistencePolicy: .record
+            )
+        )
+
+        #expect(!summary.routesToActionInbox)
+        #expect(!AppActionProjection.shouldPublishActionPrompt(for: summary, actionResultsById: [:]))
+    }
+
+    @Test
     func testSharedFileReceiptsStayOutOfActionInboxAndRecentActivity() {
         let summary = SharedFileActionFactory.summary(
             from: SharedFileReceipt(

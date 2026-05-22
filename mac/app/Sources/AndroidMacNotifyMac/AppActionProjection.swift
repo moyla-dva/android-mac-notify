@@ -148,6 +148,9 @@ enum AppActionProjection {
         if summary.isSharedFileReceipt {
             return true
         }
+        guard summary.routesToActionInbox else {
+            return false
+        }
         return summary.hasPendingVisibleActions(
             handledEventIds: handledEventIds(in: actionResultsById)
         )

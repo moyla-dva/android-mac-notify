@@ -39,6 +39,9 @@ enum NotificationPresenter {
 
     static func shouldPresent(summary: LocalNotificationSummary) -> Bool {
         let decision = summary.ruleDecision
+        guard decision.shouldPresentSystemNotification else {
+            return false
+        }
         guard decision.interruptionLevel == .notify || decision.interruptionLevel == .urgent else {
             return false
         }

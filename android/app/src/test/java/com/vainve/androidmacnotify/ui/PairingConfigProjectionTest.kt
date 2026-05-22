@@ -3,6 +3,7 @@ package com.vainve.androidmacnotify.ui
 import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.data.NotificationRelaySkipDiagnostic
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.transfer.FileTransferUiState
 import com.vainve.androidmacnotify.ui.transfer.SharedFileDeliveryStage
@@ -135,6 +136,28 @@ class PairingConfigProjectionTest {
     }
 
     @Test
+    fun configProjectionCarriesLatestNotificationSkipDiagnostic() {
+        val diagnostic = NotificationRelaySkipDiagnostic(
+            packageName = "com.android.mms",
+            reason = "NoExecutableRelayAction",
+            titleLength = 4,
+            textLength = 0,
+            decisionTextLength = 4,
+            hasVerificationKeyword = true,
+            hasCodeToken = false,
+            isOngoing = false,
+            category = null,
+            recordedAt = 123L,
+        )
+
+        val next = PairingUiState().applyConfigProjection(
+            appConfig(latestNotificationSkipDiagnostic = diagnostic).toPairingConfigProjection()
+        )
+
+        assertEquals(diagnostic, next.latestNotificationSkipDiagnostic)
+    }
+
+    @Test
     fun configProjectionKeepsDiscoveryRuntimeState() {
         val discovery = DiscoveryUiState(
             discoveredDevices = listOf(
@@ -173,6 +196,7 @@ class PairingConfigProjectionTest {
         isCheckingMacOutboundFiles: Boolean = false,
         isReceivingMacOutboundFile: Boolean = false,
         macOutboundStatus: String? = null,
+        latestNotificationSkipDiagnostic: NotificationRelaySkipDiagnostic? = null,
     ): AppConfig {
         return AppConfig(
             deviceId = "device-id",
@@ -192,6 +216,7 @@ class PairingConfigProjectionTest {
             isCheckingMacOutboundFiles = isCheckingMacOutboundFiles,
             isReceivingMacOutboundFile = isReceivingMacOutboundFile,
             macOutboundStatus = macOutboundStatus,
+            latestNotificationSkipDiagnostic = latestNotificationSkipDiagnostic,
         )
     }
 

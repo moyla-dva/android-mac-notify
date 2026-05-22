@@ -25,6 +25,9 @@ internal class RelayNotificationApi(
                 .put("text", payload.text)
                 .put("postedAt", payload.postedAt)
                 .put("notificationKey", payload.notificationKey)
+            payload.decisionText
+                ?.takeIf { it.isNotBlank() && it != payload.text }
+                ?.let { json.put("decisionText", it) }
 
             val request = Request.Builder()
                 .url(clients.url(host, port, "/api/v1/events/notification"))

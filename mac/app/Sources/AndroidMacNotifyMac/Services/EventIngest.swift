@@ -7,6 +7,7 @@ enum EventIngest {
             appName: payload.appName,
             title: payload.title,
             text: payload.text,
+            decisionText: payload.decisionText,
             notificationKey: payload.notificationKey
         )
 

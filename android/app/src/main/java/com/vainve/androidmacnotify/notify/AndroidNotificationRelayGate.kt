@@ -26,6 +26,11 @@ data class AndroidNotificationRelayDecision(
     val reason: AndroidNotificationRelayDecisionReason,
 )
 
+data class AndroidNotificationRelaySignals(
+    val hasVerificationKeyword: Boolean,
+    val hasCodeToken: Boolean,
+)
+
 object AndroidNotificationRelayGate {
     fun decide(input: AndroidNotificationRelayInput): AndroidNotificationRelayDecision {
         val title = input.title.trim()
@@ -59,6 +64,18 @@ object AndroidNotificationRelayGate {
         }
 
         return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.NoExecutableRelayAction)
+    }
+
+    fun signals(input: AndroidNotificationRelayInput): AndroidNotificationRelaySignals {
+        val title = input.title.trim().removingDetectedUrls()
+        val text = input.text.trim().removingDetectedUrls()
+        val combined = listOf(title, text)
+            .filter { it.isNotBlank() }
+            .joinToString(separator = " ")
+        return AndroidNotificationRelaySignals(
+            hasVerificationKeyword = verificationKeywordRegex.containsMatchIn(combined),
+            hasCodeToken = containsCodeToken(combined),
+        )
     }
 
     private fun hasVerificationCodeSignal(title: String, text: String): Boolean {

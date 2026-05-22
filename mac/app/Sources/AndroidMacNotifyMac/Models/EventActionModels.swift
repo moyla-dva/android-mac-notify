@@ -9,7 +9,25 @@ struct NotificationPayload: Codable, Equatable, Sendable {
     let appName: String
     let title: String
     let text: String
+    let decisionText: String?
     let notificationKey: String
+
+    init(
+        appPackage: String,
+        appName: String,
+        title: String,
+        text: String,
+        decisionText: String? = nil,
+        notificationKey: String
+    ) {
+        self.appPackage = appPackage
+        self.appName = appName
+        self.title = title
+        self.text = text
+        let normalizedDecisionText = decisionText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.decisionText = normalizedDecisionText?.isEmpty == false ? normalizedDecisionText : nil
+        self.notificationKey = notificationKey
+    }
 }
 
 enum EventPayload: Codable, Equatable, Sendable {

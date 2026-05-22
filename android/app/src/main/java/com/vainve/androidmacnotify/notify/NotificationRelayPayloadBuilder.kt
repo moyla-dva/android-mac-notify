@@ -59,6 +59,7 @@ internal class NotificationRelayPayloadBuilder(
         deviceId: String,
         title: String,
         text: String,
+        decisionText: String? = null,
     ): NotificationRelayPayload {
         return NotificationRelayPayload(
             eventId = buildEventId(source, deviceId, title, text),
@@ -67,6 +68,9 @@ internal class NotificationRelayPayloadBuilder(
             appName = resolveAppName(source.packageName),
             title = title,
             text = text,
+            decisionText = decisionText
+                ?.trim()
+                ?.takeIf { it.isNotBlank() && it != text.trim() },
             postedAt = source.postTime,
             notificationKey = source.key ?: source.packageName,
         )

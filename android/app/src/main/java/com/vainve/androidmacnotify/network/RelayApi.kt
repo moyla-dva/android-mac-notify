@@ -16,6 +16,7 @@ data class NotificationRelayPayload(
     val appName: String,
     val title: String,
     val text: String,
+    val decisionText: String? = null,
     val postedAt: Long,
     val notificationKey: String,
 )

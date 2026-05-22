@@ -116,7 +116,7 @@ struct LocalNotificationIngestStore: Sendable {
     ) -> RuleDecision {
         let category = NotificationNLPClassifier.shared.classify(
             title: payload.title,
-            text: payload.text,
+            text: payload.decisionText ?? payload.text,
             appName: payload.appName
         )
 

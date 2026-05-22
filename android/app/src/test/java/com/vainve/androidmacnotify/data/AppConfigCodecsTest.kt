@@ -85,6 +85,52 @@ class AppConfigCodecsTest {
         assertEquals(original, decoded)
     }
 
+    @Test
+    fun notificationRelaySkipDiagnosticRoundTripsWithoutContent() {
+        val original = NotificationRelaySkipDiagnostic(
+            packageName = "com.android.mms",
+            reason = "NoExecutableRelayAction",
+            titleLength = 4,
+            textLength = 0,
+            decisionTextLength = 4,
+            hasVerificationKeyword = true,
+            hasCodeToken = false,
+            isOngoing = false,
+            category = "msg",
+            recordedAt = 123L,
+        )
+
+        val encoded = AppConfigCodecs.encodeNotificationRelaySkipDiagnostic(original)
+        val decoded = AppConfigCodecs.decodeNotificationRelaySkipDiagnostic(encoded)
+
+        assertEquals(original, decoded)
+        assertFalse(encoded.contains("验证码"))
+        assertFalse(encoded.contains("123456"))
+    }
+
+    @Test
+    fun pendingNotificationEventsRoundTripDecisionText() {
+        val original = listOf(
+            PendingNotificationEvent(
+                eventId = "event-code",
+                deviceId = "android-test",
+                appPackage = "com.android.mms",
+                appName = "短信",
+                title = "1069",
+                text = "",
+                decisionText = "您的验证码是 778899",
+                postedAt = 123L,
+                notificationKey = "key-event-code",
+            )
+        )
+
+        val decoded = AppConfigCodecs.decodePendingNotificationEvents(
+            AppConfigCodecs.encodePendingNotificationEvents(original)
+        )
+
+        assertEquals(original, decoded)
+    }
+
     private fun record(
         recordId: String,
         status: SharedFileDeliveryRecordStatus,

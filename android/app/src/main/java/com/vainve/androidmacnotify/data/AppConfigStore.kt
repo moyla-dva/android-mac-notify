@@ -51,6 +51,7 @@ open class AppConfigStore(private val context: Context) {
         val macOutboundStatus = stringPreferencesKey("mac_outbound_status")
         val tlsSha256Fingerprint = stringPreferencesKey("tls_sha256_fingerprint")
         val pairedWifiSsid = stringPreferencesKey("paired_wifi_ssid")
+        val latestNotificationSkipDiagnostic = stringPreferencesKey("latest_notification_skip_diagnostic")
     }
 
     open val configFlow: Flow<AppConfig>
@@ -75,6 +76,9 @@ open class AppConfigStore(private val context: Context) {
                 macOutboundStatus = preferences[Keys.macOutboundStatus],
                 tlsSha256Fingerprint = preferences[Keys.tlsSha256Fingerprint],
                 pairedWifiSsid = preferences[Keys.pairedWifiSsid],
+                latestNotificationSkipDiagnostic = AppConfigCodecs.decodeNotificationRelaySkipDiagnostic(
+                    preferences[Keys.latestNotificationSkipDiagnostic]
+                ),
             )
         }
 
@@ -252,6 +256,13 @@ open class AppConfigStore(private val context: Context) {
                 .sortedByDescending { it.relayedAt }
                 .take(maxSize.coerceAtLeast(1))
             preferences[Keys.relayActivityRecords] = AppConfigCodecs.encodeRelayActivityRecords(next)
+        }
+    }
+
+    suspend fun recordNotificationRelaySkipDiagnostic(diagnostic: NotificationRelaySkipDiagnostic) {
+        context.dataStore.edit { preferences ->
+            preferences[Keys.latestNotificationSkipDiagnostic] =
+                AppConfigCodecs.encodeNotificationRelaySkipDiagnostic(diagnostic)
         }
     }
 

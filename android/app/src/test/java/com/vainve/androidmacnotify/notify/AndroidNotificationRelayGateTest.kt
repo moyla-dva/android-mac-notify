@@ -21,14 +21,18 @@ class AndroidNotificationRelayGateTest {
 
     @Test
     fun smsVerificationKeywordWithoutCodeDoesNotRelay() {
-        val decision = decide(
+        val input = input(
             packageName = "com.android.mms",
             title = "1069",
             text = "您的验证码已发送，请稍后查看。",
         )
+        val decision = AndroidNotificationRelayGate.decide(input)
+        val signals = AndroidNotificationRelayGate.signals(input)
 
         assertFalse(decision.shouldRelay)
         assertEquals(AndroidNotificationRelayDecisionReason.NoExecutableRelayAction, decision.reason)
+        assertTrue(signals.hasVerificationKeyword)
+        assertTrue(signals.hasCodeToken)
     }
 
     @Test
@@ -217,14 +221,22 @@ class AndroidNotificationRelayGateTest {
         category: String? = null,
         isOngoing: Boolean = false,
     ): AndroidNotificationRelayDecision {
-        return AndroidNotificationRelayGate.decide(
-            AndroidNotificationRelayInput(
-                packageName = packageName,
-                title = title,
-                text = text,
-                category = category,
-                isOngoing = isOngoing,
-            )
+        return AndroidNotificationRelayGate.decide(input(packageName, title, text, category, isOngoing))
+    }
+
+    private fun input(
+        packageName: String,
+        title: String,
+        text: String,
+        category: String? = null,
+        isOngoing: Boolean = false,
+    ): AndroidNotificationRelayInput {
+        return AndroidNotificationRelayInput(
+            packageName = packageName,
+            title = title,
+            text = text,
+            category = category,
+            isOngoing = isOngoing,
         )
     }
 }

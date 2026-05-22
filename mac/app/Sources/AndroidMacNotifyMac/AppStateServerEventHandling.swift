@@ -131,6 +131,9 @@ extension AppState {
         markPairedDeviceActivity()
         print("[AndroidMacNotifyMac] notification accepted: \(summary.appName) \(summary.title)")
         writeDiagnosticState()
+        Task {
+            await NotificationPresenter.present(summary: summary)
+        }
         publishActionPromptIfNeeded(for: summary)
     }
 
