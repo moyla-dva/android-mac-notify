@@ -8,6 +8,8 @@ Do not upload debug packages for public installation.
 
 Before uploading artifacts, run the [Pre-Release QA checklist](PRE-RELEASE-QA.md).
 
+Release notes must describe the packages actually uploaded for that tag. If `main` is ahead of the latest packaged build, keep that distinction clear in README and GitHub Release copy.
+
 ## Android
 
 Do not distribute:
@@ -42,7 +44,8 @@ Network note:
 
 - Current builds use local-network HTTP between the Android phone and Mac.
 - This is intended for same Wi-Fi or Android hotspot early testing.
-- A future stable release should add an encrypted local channel before positioning the app for broader untrusted-network use.
+- Optional TLS plumbing can remain in the codebase, but the early-test product posture is trusted local network first.
+- A future stable release should add a hardened encrypted local channel before positioning the app for broader untrusted-network use.
 
 ## Mac
 

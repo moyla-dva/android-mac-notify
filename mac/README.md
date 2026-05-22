@@ -9,6 +9,7 @@ Current responsibilities:
 - Handle pairing requests from Android
 - Detect verification-code and link actions
 - Receive streamed file delivery from Android
+- Broadcast realtime relay and file-transfer state to paired Android clients
 - Reflect Android and Mac relay pause state
 - Show connection status and basic diagnostics
 
@@ -23,7 +24,7 @@ Tech stack:
 
 `app/` is a runnable Swift Package and can be packaged as a visible `.app`:
 
-- Menu bar entry
+- Menu bar entry with actionable prompts
 - Local HTTP receiver
 - Connection status
 - Main window inbox, recent activity, and file delivery cards
@@ -32,6 +33,8 @@ Tech stack:
 - App bundle and DMG packaging scripts
 
 ## Local Run
+
+`swift run` is useful for development, but the real menu bar behavior should be checked through the packaged `.app`.
 
 ```bash
 cd mac/app
@@ -53,3 +56,5 @@ Output:
 ```bash
 ./mac/scripts/open-app-bundle.sh
 ```
+
+Automatic notification/file prompts in the menu bar popover retract after a short delay. Manually opening the `AMN` menu remains under user control.

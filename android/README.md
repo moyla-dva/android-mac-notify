@@ -8,7 +8,9 @@ Current responsibilities:
 - Decide whether a notification should be relayed before sending it
 - Relay verification codes, links, and other supported events to Mac
 - Send single files, multiple files, and large files to Mac
+- Request Mac-side pairing approval without requiring a separate shared password in the normal local flow
 - Discover nearby Macs automatically, with manual connection as fallback
+- Keep a realtime relay session with the paired Mac when available
 - Show relay, file delivery, device, and reliability status
 
 ## Local Build

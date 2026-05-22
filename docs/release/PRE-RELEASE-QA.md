@@ -31,7 +31,7 @@ cd ../..
 
 - Android discovers Mac on the same Wi-Fi or hotspot.
 - Manual Host / Port connection works when discovery is unavailable.
-- Mac receives a pairing request and can approve it.
+- Android can request access and Mac can approve the pairing request.
 - Android notification access is granted and relay service stays active.
 - Verification-code notification appears on Mac and can be copied.
 - Link notification appears on Mac and can be opened.
@@ -39,5 +39,7 @@ cd ../..
 - Android sends multiple files to Mac.
 - Large file transfer streams without loading the whole file into memory.
 - Mac can queue files for Android and Android can receive/save them.
+- The `AMN` menu bar prompt appears for actionable events and automatic prompts retract after a short delay.
 - Pausing relay on Android or Mac is reflected on the other side.
 - Reinstalling Android clears local pairing as expected and requires pairing again.
+- README and GitHub Release copy match the uploaded artifacts, including whether `main` is ahead of the packaged build.
