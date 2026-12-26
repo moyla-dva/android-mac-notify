@@ -370,7 +370,7 @@ Every downstream handoff must state:
 
 If those four fields are missing, the handoff is incomplete.
 Use fixed stage-specific templates rather than freeform prose whenever possible.
-See [HANDOFF-TEMPLATES.md](/Users/vainve/android-mac-notify/design-system/HANDOFF-TEMPLATES.md).
+See [HANDOFF-TEMPLATES.md](HANDOFF-TEMPLATES.md).
 
 ## 9. Practical Review Questions
 

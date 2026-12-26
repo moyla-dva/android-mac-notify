@@ -9,7 +9,7 @@ It defines what the macOS settings surface must preserve and what implementation
 ## Controlling Authority
 
 - **Implementation authority artifact**:
-  [/Users/vainve/android-mac-notify/design-previews/mac-complete-surfaces-v1.html](/Users/vainve/android-mac-notify/design-previews/mac-complete-surfaces-v1.html)
+  [final-converged-design.html](../../design-previews/final-converged-design.html)
 
 - **Surface scope**:
   the `Mac 端 · 设置` surface inside that artifact

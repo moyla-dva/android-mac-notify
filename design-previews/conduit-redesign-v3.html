@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Android Mac Notify — 0→1 全新桌面物理伴侣设计原型</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+
+      --page-bg: #08090b;
+      --page-ink: #f5f4f0;
+      --page-ink-2: rgba(245, 244, 240, 0.62);
+      --page-ink-3: rgba(245, 244, 240, 0.38);
+      --page-line: rgba(255, 255, 255, 0.08);
+
+      /* Native macOS HUD Vibrancy */
+      --hud-bg: rgba(26, 27, 30, 0.72);
+      --hud-bg-strong: rgba(22, 23, 26, 0.84);
+      --hud-border: rgba(255, 255, 255, 0.14);
+      --hud-inner-highlight: rgba(255, 255, 255, 0.09);
+      --hud-divider: rgba(255, 255, 255, 0.08);
+      --hud-hover: rgba(255, 255, 255, 0.07);
+
+      /* Single Living Signal Color + Pure Monochrome Contrast */
+      --signal: #34d399;
+      --signal-glow: rgba(52, 211, 153, 0.35);
+      --signal-soft: rgba(52, 211, 153, 0.12);
+      --danger: #f87171;
+      --primary-btn-bg: #f5f4f0;
+      --primary-btn-ink: #0d0e10;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--page-bg);
+      color: var(--page-ink);
+      min-height: 100vh;
+      padding: 40px 28px 80px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    /* Page Header */
+    .hero-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+
+    .hero-head h1 {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+
+    .hero-head p {
+      color: var(--page-ink-2);
+      font-size: 14px;
+      max-width: 640px;
+    }
+
+    .principles-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-size: 12px;
+      color: var(--page-ink-2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--page-line);
+    }
+
+    /* Main Showcase Grid */
+    .stages {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(340px, 0.72fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .stages {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stage-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stage-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4px;
+    }
+
+    .stage-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--page-ink);
+    }
+
+    .stage-sub {
+      font-size: 12px;
+      color: var(--page-ink-3);
+    }
+
+    /* ==================== MACOS STAGE ==================== */
+    .mac-desktop {
+      position: relative;
+      height: 580px;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
+      background:
+        radial-gradient(900px 520px at 18% 22%, rgba(56, 82, 122, 0.55), transparent 62%),
+        radial-gradient(700px 480px at 84% 76%, rgba(44, 96, 84, 0.42), transparent 60%),
+        radial-gradient(600px 420px at 56% 18%, rgba(92, 68, 110, 0.34), transparent 60%),
+        linear-gradient(155deg, #0f131b 0%, #141923 48%, #0e1417 100%);
+      transition: background 0.35s var(--ease-out);
+      user-select: none;
+    }
+
+    .mac-desktop.light-wall {
+      background:
+        radial-gradient(860px 520px at 20% 25%, rgba(236, 217, 196, 0.85), transparent 62%),
+        radial-gradient(740px 520px at 80% 75%, rgba(190, 214, 224, 0.85), transparent 60%),
+        linear-gradient(145deg, #dcd5cb 0%, #c8cfd6 100%);
+    }
+
+    /* Fake background work window (shows non-intrusive context) */
+    .bg-editor-window {
+      position: absolute;
+      left: 36px;
+      right: 36px;
+      top: 72px;
+      bottom: 36px;
+      border-radius: 14px;
+      background: rgba(15, 16, 19, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: opacity 0.25s ease;
+    }
+
+    .mac-desktop.light-wall .bg-editor-window {
+      background: rgba(252, 251, 249, 0.78);
+      border-color: rgba(0, 0, 0, 0.08);
+      color: #1c1d21;
+    }
+
+    .win-dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .win-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      opacity: 0.75;
+    }
+    .win-dot.r { background: #ff5f57; }
+    .win-dot.y { background: #febc2e; }
+    .win-dot.g { background: #28c840; }
+
+    .mock-login-box {
+      margin: auto;
+      width: 300px;
+      padding: 24px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mac-desktop.light-wall .mock-login-box {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .mock-login-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .mock-login-sub {
+      font-size: 12px;
+      opacity: 0.55;
+    }
+
+    .mock-otp-input {
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.24);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .mac-desktop.light-wall .mock-otp-input {
+      background: rgba(0, 0, 0, 0.04);
+      border-color: rgba(0, 0, 0, 0.14);
+      color: #111;
+    }
+
+    .mock-otp-input:hover {
+      border-color: var(--signal);
+    }
+
+    .paste-hint {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      letter-spacing: 0;
+      opacity: 0.55;
+    }
+
+    /* macOS Top Menu Bar */
+    .mac-menubar-strip {
+      position: relative;
+      z-index: 30;
+      height: 30px;
+      padding: 0 16px;
+      background: rgba(14, 15, 18, 0.52);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .mac-desktop.light-wall .mac-menubar-strip {
+      background: rgba(246, 245, 242, 0.62);
+      border-bottom-color: rgba(0, 0, 0, 0.07);
+      color: rgba(16, 17, 20, 0.88);
+    }
+
+    .menubar-left {
+      display: flex;
+      gap: 14px;
+      font-weight: 500;
+    }
+
+    .menubar-notch {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      width: 132px;
+      height: 24px;
+      background: #040405;
+      border-radius: 0 0 12px 12px;
+    }
+
+    .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Minimal Dual-Dot Conduit Menu Icon (NO "AMN" text!) */
+    .conduit-menu-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      transition: background 0.14s var(--ease-out), transform 0.12s var(--ease-out);
+    }
+
+    .conduit-menu-trigger:hover,
+    .conduit-menu-trigger.active {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .mac-desktop.light-wall .conduit-menu-trigger:hover,
+    .mac-desktop.light-wall .conduit-menu-trigger.active {
+      background: rgba(0, 0, 0, 0.08);
+    }
+
+    .conduit-menu-trigger:active {
+      transform: scale(0.95);
+    }
+
+    .bridge-glyph {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .bridge-glyph .d1 {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.9;
+    }
+
+    .bridge-glyph .link-bar {
+      width: 7px;
+      height: 1.5px;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: 0.55;
+    }
+
+    .bridge-glyph .d2 {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--signal);
+      box-shadow: 0 0 8px var(--signal-glow);
+    }
+
+    .conduit-menu-trigger.paused .d2 {
+      background: currentColor;
+      opacity: 0.35;
+      box-shadow: none;
+    }
+
+    /* ==================== FLOATING NOTCH HUD PILL ==================== */
+    .hud-anchor {
+      position: absolute;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      min-width: 312px;
+      max-width: 440px;
+      background: var(--hud-bg-strong);
+      backdrop-filter: blur(32px) saturate(180%);
+      -webkit-backdrop-filter: blur(32px) saturate(180%);
+      border: 1px solid var(--hud-border);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 var(--hud-inner-highlight);
+      border-radius: 999px;
+      padding: 8px 10px 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-14px) scale(0.95);
+      transition: opacity 0.22s var(--ease-out), transform 0.28s var(--ease-out), border-radius 0.24s var(--ease-out);
+    }
+
+    .hud-pill.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .hud-pill.file-mode {
+      border-radius: 18px;
+      padding: 10px 12px;
+      min-width: 348px;
+    }
+
+    .hud-ttl-bar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    .hud-ttl-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--signal);
+      transform-origin: left;
+      transition: transform 4.5s linear;
+    }
+
+    .hud-source {
+      font-size: 12px;
+      color: var(--page-ink-2);
+      white-space: nowrap;
+    }
+
+    .hud-code {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+    }
+
+    .hud-copied-badge {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--page-ink);
+      white-space: nowrap;
+    }
+
+    .hud-copied-badge .check {
+      color: var(--signal);
+      font-weight: 700;
+    }
+
+    .hud-primary-btn {
+      border: none;
+      background: var(--primary-btn-bg);
+      color: var(--primary-btn-ink);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.14s ease, transform 0.12s var(--ease-out);
+    }
+
+    .hud-primary-btn:hover { opacity: 0.9; }
+    .hud-primary-btn:active { transform: scale(0.96); }
+
+    .hud-ghost-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--page-ink-2);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.12s var(--ease-out);
+    }
+
+    .hud-ghost-btn:hover {
+      background: rgba(255, 255, 255, 0.10);
+      color: #fff;
+    }
+    .hud-ghost-btn:active { transform: scale(0.96); }
+
+    .file-chip-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .file-chip-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-chip-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-chip-sub {
+      font-size: 11px;
+      color: var(--page-ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .drag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #fff;
+      cursor: grab;
+      white-space: nowrap;
+    }
+
+    .drag-pill:active { cursor: grabbing; transform: scale(0.96); }
+
+    /* ==================== COMPACT ADAPTIVE MENU TRAY ==================== */
+    .mac-tray {
+      position: absolute;
+      top: 38px;
+      right: 16px;
+      width: 304px;
+      z-index: 35;
+      background: var(--hud-bg);
+      backdrop-filter: blur(36px) saturate(180%);
+      -webkit-backdrop-filter: blur(36px) saturate(180%);
+      border: 1px solid var(--hud-border);
+      border-radius: 16px;
+      box-shadow:
+        0 28px 64px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 var(--hud-inner-highlight);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.97);
+      transform-origin: top right;
+      pointer-events: none;
+      transition: opacity 0.18s var(--ease-out), transform 0.22s var(--ease-out);
+    }
+
+    .mac-tray.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .tray-head {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--hud-divider);
+    }
+
+    .tray-device {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--signal);
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .live-dot.paused {
+      background: rgba(255, 255, 255, 0.3);
+      box-shadow: none;
+    }
+
+    .tray-device-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .tray-device-sub {
+      font-size: 11px;
+      color: var(--page-ink-3);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Native macOS Toggle */
+    .ios-switch {
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: none;
+      padding: 2px;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.18s ease;
+    }
+
+    .ios-switch.on {
+      background: var(--signal);
+    }
+
+    .ios-switch::after {
+      content: "";
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transform: translateX(0);
+      transition: transform 0.18s var(--ease-out);
+    }
+
+    .ios-switch.on::after {
+      transform: translateX(14px);
+    }
+
+    /* Drop Shelf inside Tray */
+    .tray-dropzone {
+      margin: 12px;
+      padding: 14px 12px;
+      border-radius: 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--page-ink-2);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s var(--ease-out);
+    }
+
+    .tray-dropzone:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: #fff;
+    }
+
+    .tray-dropzone:active { transform: scale(0.98); }
+
+    .tray-section-label {
+      padding: 0 14px 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--page-ink-3);
+    }
+
+    .tray-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tray-row {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid var(--hud-divider);
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .tray-row:hover {
+      background: var(--hud-hover);
+    }
+
+    .tray-row-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--page-ink);
+      flex-shrink: 0;
+    }
+
+    .tray-row-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tray-row-title {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tray-row-sub {
+      font-size: 11px;
+      color: var(--page-ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tray-row-action {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--page-ink-2);
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: none;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .tray-row:hover .tray-row-action {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    /* Inline collapsible preferences (NO separate Settings window!) */
+    .tray-prefs {
+      max-height: 0;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.22);
+      transition: max-height 0.24s var(--ease-out);
+    }
+
+    .tray-prefs.open {
+      max-height: 170px;
+      border-top: 1px solid var(--hud-divider);
+    }
+
+    .pref-row {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--page-ink-2);
+    }
+
+    .pref-row + .pref-row {
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .tray-footer {
+      padding: 8px 12px;
+      border-top: 1px solid var(--hud-divider);
+      background: rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tray-foot-btn {
+      border: none;
+      background: transparent;
+      color: var(--page-ink-2);
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .tray-foot-btn:hover {
+      background: var(--hud-hover);
+      color: #fff;
+    }
+
+    /* Controls Bar under Stages */
+    .demo-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      border: 1px solid var(--page-line);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--page-ink);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s var(--ease-out);
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .ctrl-btn:active { transform: scale(0.97); }
+
+    .ctrl-btn.primary {
+      background: var(--primary-btn-bg);
+      color: var(--primary-btn-ink);
+      border-color: transparent;
+    }
+
+    .ctrl-btn.primary:hover {
+      opacity: 0.92;
+      background: var(--primary-btn-bg);
+    }
+
+    /* ==================== ANDROID SINGLE-SCREEN STAGE ==================== */
+    .phone-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .phone-frame {
+      width: 344px;
+      height: 580px;
+      border-radius: 40px;
+      background: #0d0e11;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 32px 80px rgba(0, 0, 0, 0.7),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    .phone-status {
+      padding: 14px 24px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--page-ink-2);
+    }
+
+    .phone-top {
+      padding: 18px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .phone-target-name {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .phone-target-sub {
+      font-size: 12px;
+      color: var(--page-ink-3);
+      margin-top: 2px;
+    }
+
+    .phone-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--page-ink-2);
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.12s var(--ease-out);
+    }
+
+    .phone-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #fff;
+    }
+    .phone-icon-btn:active { transform: scale(0.95); }
+
+    /* Upper 60%: Physical Optical Bridge */
+    .bridge-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 28px;
+      gap: 24px;
+    }
+
+    .physical-bridge {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      cursor: pointer;
+    }
+
+    .device-outline {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      color: var(--page-ink);
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .physical-bridge.active .device-outline.mac {
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.06);
+    }
+
+    .bridge-wire {
+      flex: 1;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.10);
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bridge-wire::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, var(--signal), transparent);
+      animation: flowPulse 2.4s ease-in-out infinite;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .physical-bridge.paused .bridge-wire::after {
+      opacity: 0;
+      animation: none;
+    }
+
+    @keyframes flowPulse {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+
+    .bridge-state-block {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bridge-state-title {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .bridge-telemetry {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: var(--page-ink-3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .bridge-tap-hint {
+      font-size: 11.5px;
+      color: var(--page-ink-3);
+    }
+
+    /* Lower Dock (Zero Bottom Navigation!) */
+    .phone-dock {
+      padding: 16px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .incoming-apk-card {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.24);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: opacity 0.2s ease, transform 0.22s var(--ease-out);
+    }
+
+    .incoming-apk-card.hidden {
+      display: none;
+    }
+
+    .dock-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .dock-primary {
+      flex: 1;
+      height: 52px;
+      border-radius: 16px;
+      border: none;
+      background: var(--primary-btn-bg);
+      color: var(--primary-btn-ink);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: opacity 0.14s ease, transform 0.12s var(--ease-out);
+    }
+
+    .dock-primary:hover { opacity: 0.92; }
+    .dock-primary:active { transform: scale(0.97); }
+
+    .dock-secondary {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--page-ink);
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.12s var(--ease-out);
+    }
+
+    .dock-secondary:hover { background: rgba(255, 255, 255, 0.10); }
+    .dock-secondary:active { transform: scale(0.95); }
+
+    /* Android Bottom Sheet (Settings / Share Overlay) */
+    .phone-scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.56);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 20;
+    }
+
+    .phone-scrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .phone-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #16171b;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px 24px 0 0;
+      padding: 12px 20px 26px;
+      transform: translateY(105%);
+      transition: transform 0.28s var(--ease-out);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .phone-sheet.open {
+      transform: translateY(0);
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18);
+      margin: 0 auto 2px;
+    }
+
+    .sheet-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 13px;
+    }
+
+    .check-ok {
+      font-size: 12px;
+      color: var(--signal);
+      font-weight: 500;
+    }
+
+    .progress-track {
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary-btn-bg);
+      transition: width 1.1s var(--ease-out);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero-head">
+      <div>
+        <h1>Android Mac Notify · 0→1 桌面物理伴侣原型</h1>
+        <p>彻底抛弃“死黑监控面板 + 3 Tab 控制台”思路：Mac 端回归原生毛玻璃与刘海悬浮胶囊（零额外窗口），Android 端收敛为无底导的单屏物理光桥。</p>
+      </div>
+      <div class="principles-row">
+        <span class="chip">原生毛玻璃 HUD</span>
+        <span class="chip">黑白灰 + 唯一信号点</span>
+        <span class="chip">验证码零点击 ⌘V</span>
+        <span class="chip">文件悬浮卡片直接拖走</span>
+        <span class="chip">Android 无底部 Tab</span>
+      </div>
+    </div>
+
+    <div class="stages">
+      <!-- MAC STAGE -->
+      <div class="stage-panel">
+        <div class="stage-meta">
+          <span class="stage-title">macOS · 隐形图标 + 顶部悬浮胶囊 + 自适应毛玻璃托盘</span>
+          <span class="stage-sub">点击下方按钮体验每个真实瞬间</span>
+        </div>
+
+        <div class="mac-desktop" id="macDesktop">
+          <!-- Top macOS Menu Bar -->
+          <div class="mac-menubar-strip">
+            <div class="menubar-left">
+              <span></span>
+              <span>Chrome</span>
+              <span style="opacity:0.6">文件</span>
+              <span style="opacity:0.6">编辑</span>
+            </div>
+            <div class="menubar-notch"></div>
+            <div class="menubar-right">
+              <button class="conduit-menu-trigger" id="menuTrigger" title="点击打开极简托盘（支持拖入文件）">
+                <span class="bridge-glyph">
+                  <span class="d1"></span>
+                  <span class="link-bar"></span>
+                  <span class="d2"></span>
+                </span>
+              </button>
+              <span style="opacity:0.75">Wi-Fi</span>
+              <span>11:32</span>
+            </div>
+          </div>
+
+          <!-- Background User Work Context -->
+          <div class="bg-editor-window">
+            <div class="win-dots">
+              <span class="win-dot r"></span>
+              <span class="win-dot y"></span>
+              <span class="win-dot g"></span>
+            </div>
+            <div class="mock-login-box">
+              <div class="mock-login-title">验证你的身份</div>
+              <div class="mock-login-sub">已向你的手机发送 6 位短信验证码</div>
+              <div class="mock-otp-input" id="otpInput" title="点击模拟 ⌘V 粘贴">
+                <span id="otpValue" style="opacity:0.35">••••••</span>
+                <span class="paste-hint" id="otpHint">点此模拟 ⌘V</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating HUD Pill beneath Notch -->
+          <div class="hud-anchor">
+            <div class="hud-pill" id="hudPill"></div>
+          </div>
+
+          <!-- Compact Adaptive Frosted Tray (ZERO separate Main/Settings windows!) -->
+          <div class="mac-tray" id="macTray">
+            <div class="tray-head">
+              <div class="tray-device">
+                <span class="live-dot" id="trayDot"></span>
+                <div>
+                  <div class="tray-device-name">OCE-AN10</div>
+                  <div class="tray-device-sub" id="traySub">192.168.43.158 · 在线</div>
+                </div>
+              </div>
+              <button class="ios-switch on" id="macRelaySwitch" aria-label="暂停或恢复接力"></button>
+            </div>
+
+            <div class="tray-dropzone" id="trayDropzone">
+              <span>↑</span>
+              <span>拖入文件或点击选择，直接发给手机</span>
+            </div>
+
+            <div class="tray-section-label">最近接力</div>
+            <div class="tray-list">
+              <div class="tray-row" onclick="showOtpHud()">
+                <div class="tray-row-icon">#</div>
+                <div class="tray-row-main">
+                  <div class="tray-row-title">727 520</div>
+                  <div class="tray-row-sub">招商银行 · 刚刚</div>
+                </div>
+                <button class="tray-row-action">复制</button>
+              </div>
+              <div class="tray-row" onclick="showFileHud()">
+                <div class="tray-row-icon">📄</div>
+                <div class="tray-row-main">
+                  <div class="tray-row-title">合同终稿.pdf</div>
+                  <div class="tray-row-sub">2.4 MB · 3 分钟前</div>
+                </div>
+                <button class="tray-row-action">拖出</button>
+              </div>
+              <div class="tray-row" onclick="showLinkHud()">
+                <div class="tray-row-icon">↗</div>
+                <div class="tray-row-main">
+                  <div class="tray-row-title">github.com/moyla-dva/...</div>
+                  <div class="tray-row-sub">手机分享 · 8 分钟前</div>
+                </div>
+                <button class="tray-row-action">打开</button>
+              </div>
+            </div>
+
+            <!-- Collapsible inline settings -->
+            <div class="tray-prefs" id="trayPrefs">
+              <div class="pref-row">
+                <span>验证码自动复制（60 秒清理）</span>
+                <button class="ios-switch on" onclick="this.classList.toggle('on')"></button>
+              </div>
+              <div class="pref-row">
+                <span>保存目录</span>
+                <span style="font-family:var(--font-mono);font-size:11px;opacity:0.75">~/Downloads/AMN</span>
+              </div>
+              <div class="pref-row">
+                <span style="color:var(--danger);cursor:pointer">忘记此设备</span>
+                <span style="font-size:11px;opacity:0.45">v0.2</span>
+              </div>
+            </div>
+
+            <div class="tray-footer">
+              <button class="tray-foot-btn" id="prefsToggleBtn">偏好设置</button>
+              <button class="tray-foot-btn" onclick="toggleTray(false)">收起</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo-controls">
+          <button class="ctrl-btn primary" onclick="showOtpHud()">① 收到验证码胶囊</button>
+          <button class="ctrl-btn" onclick="showFileHud()">② 手机发来文件卡片</button>
+          <button class="ctrl-btn" onclick="showLinkHud()">③ 手机分享链接</button>
+          <button class="ctrl-btn" onclick="toggleTray()">④ 开关菜单栏托盘</button>
+          <button class="ctrl-btn" onclick="toggleWallpaper()">切换浅色壁纸</button>
+        </div>
+      </div>
+
+      <!-- ANDROID STAGE -->
+      <div class="stage-panel">
+        <div class="stage-meta">
+          <span class="stage-title">Android · 无底导单屏物理桥接器</span>
+          <span class="stage-sub">轻点光桥切换暂停，点齿轮呼出半屏抽屉</span>
+        </div>
+
+        <div class="phone-wrap">
+          <div class="phone-frame">
+            <div class="phone-status">
+              <span>11:32</span>
+              <span>热点 · 84%</span>
+            </div>
+
+            <div class="phone-top">
+              <div>
+                <div class="phone-target-name">MacBook Pro</div>
+                <div class="phone-target-sub" id="phoneSub">短信验证码自动接力中</div>
+              </div>
+              <button class="phone-icon-btn" id="openSheetBtn" title="设备与后台自检">⚙</button>
+            </div>
+
+            <div class="bridge-stage">
+              <div class="physical-bridge active" id="physicalBridge" title="轻点暂停或恢复接力">
+                <div class="device-outline">
+                  <svg width="20" height="26" viewBox="0 0 20 26" fill="none">
+                    <rect x="1.5" y="1.5" width="17" height="23" rx="3.5" stroke="currentColor" stroke-width="1.5"/>
+                    <line x1="7.5" y1="21" x2="12.5" y2="21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                </div>
+
+                <div class="bridge-wire"></div>
+
+                <div class="device-outline mac">
+                  <svg width="28" height="22" viewBox="0 0 28 22" fill="none">
+                    <rect x="3.5" y="2" width="21" height="14" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+                    <line x1="1" y1="19" x2="27" y2="19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="bridge-state-block">
+                <div class="bridge-state-title" id="phoneStateTitle">已连接</div>
+                <div class="bridge-telemetry">192.168.43.158 · 今日 4 次</div>
+                <div class="bridge-tap-hint" id="phoneTapHint">轻点上方连线可随时暂停</div>
+              </div>
+            </div>
+
+            <div class="phone-dock">
+              <div class="incoming-apk-card hidden" id="incomingApkCard">
+                <span style="font-size:18px">📦</span>
+                <div class="file-chip-meta">
+                  <div class="file-chip-name">app-release.apk</div>
+                  <div class="file-chip-sub">Mac 发来 · 13.0 MB · 已自动保存</div>
+                </div>
+                <button class="hud-primary-btn" onclick="this.textContent='打开中'">安装</button>
+              </div>
+
+              <div class="dock-actions">
+                <button class="dock-primary" onclick="triggerAndroidShareSheet()">
+                  <span>↑</span>
+                  <span>发送文件到 Mac</span>
+                </button>
+                <button class="dock-secondary" title="发送剪贴板文本/链接到 Mac" onclick="showLinkHud()">⌘</button>
+              </div>
+            </div>
+
+            <!-- Scrim + Settings Bottom Sheet -->
+            <div class="phone-scrim" id="phoneScrim" onclick="closePhoneSheets()"></div>
+            <div class="phone-sheet" id="settingsSheet">
+              <div class="sheet-handle"></div>
+              <div class="sheet-title">连接与保活</div>
+              <div class="check-row">
+                <span>通知监听权限</span>
+                <span class="check-ok">✓ 正常</span>
+              </div>
+              <div class="check-row">
+                <span>忽略电池优化</span>
+                <span class="check-ok">✓ 已开启</span>
+              </div>
+              <div class="check-row">
+                <span>切换或重新配对 Mac</span>
+                <span style="opacity:0.55">›</span>
+              </div>
+              <div class="check-row">
+                <span style="color:var(--danger)">忘记 MacBook Pro</span>
+              </div>
+            </div>
+
+            <!-- Translucent System Share Sheet Overlay -->
+            <div class="phone-sheet" id="shareOverlaySheet">
+              <div class="sheet-handle"></div>
+              <div class="sheet-title" id="shareSheetTitle">正在投递到 MacBook Pro…</div>
+              <div class="file-chip-sub">合同终稿.pdf · 2.4 MB</div>
+              <div class="progress-track">
+                <div class="progress-fill" id="shareProgressFill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="demo-controls" style="justify-content:center">
+          <button class="ctrl-btn" onclick="toggleIncomingApk()">模拟收到 Mac 文件</button>
+          <button class="ctrl-btn" onclick="triggerAndroidShareSheet()">模拟系统分享弹窗</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const hudPill = document.getElementById('hudPill');
+    const macTray = document.getElementById('macTray');
+    const menuTrigger = document.getElementById('menuTrigger');
+    const macDesktop = document.getElementById('macDesktop');
+    const trayPrefs = document.getElementById('trayPrefs');
+    const otpValue = document.getElementById('otpValue');
+    const otpHint = document.getElementById('otpHint');
+
+    let hudTimer = null;
+    let clipboardCode = '727520';
+
+    function presentHud(html, isFileMode = false, autoHideMs = 4600) {
+      clearTimeout(hudTimer);
+      hudPill.className = 'hud-pill' + (isFileMode ? ' file-mode' : '');
+      hudPill.innerHTML = html;
+      requestAnimationFrame(() => {
+        hudPill.classList.add('visible');
+        const fill = hudPill.querySelector('.hud-ttl-fill');
+        if (fill) {
+          requestAnimationFrame(() => {
+            fill.style.transform = 'scaleX(0)';
+          });
+        }
+      });
+      if (autoHideMs > 0) {
+        hudTimer = setTimeout(() => {
+          hudPill.classList.remove('visible');
+        }, autoHideMs);
+      }
+    }
+
+    function showOtpHud() {
+      clipboardCode = '727520';
+      otpValue.textContent = '••••••';
+      otpValue.style.opacity = '0.35';
+      otpHint.textContent = '点此模拟 ⌘V';
+      presentHud(`
+        <span class="hud-source">招商银行</span>
+        <span class="hud-code">727 520</span>
+        <span class="hud-copied-badge"><span class="check">✓</span> 已复制 ⌘V</span>
+        <div class="hud-ttl-bar"><div class="hud-ttl-fill"></div></div>
+      `, false, 4800);
+    }
+
+    function showFileHud() {
+      presentHud(`
+        <div class="file-chip-thumb">📄</div>
+        <div class="file-chip-meta">
+          <div class="file-chip-name">合同终稿.pdf</div>
+          <div class="file-chip-sub">已保存 · 2.4 MB · 手机发来</div>
+        </div>
+        <span class="drag-pill" title="直接拖进微信或浏览器">⠿ 拖走</span>
+        <button class="hud-ghost-btn" onclick="hudPill.classList.remove('visible')">定位</button>
+      `, true, 6500);
+    }
+
+    function showLinkHud() {
+      presentHud(`
+        <span class="hud-source">↗ 手机分享</span>
+        <span style="font-size:13px;font-weight:500;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px">github.com/moyla-dva/…</span>
+        <button class="hud-primary-btn" onclick="hudPill.classList.remove('visible')">打开</button>
+        <button class="hud-ghost-btn" onclick="hudPill.classList.remove('visible')">复制</button>
+      `, false, 6000);
+    }
+
+    function toggleTray(force) {
+      const next = typeof force === 'boolean' ? force : !macTray.classList.contains('open');
+      macTray.classList.toggle('open', next);
+      menuTrigger.classList.toggle('active', next);
+    }
+
+    function toggleWallpaper() {
+      macDesktop.classList.toggle('light-wall');
+    }
+
+    menuTrigger.addEventListener('click', () => toggleTray());
+
+    document.getElementById('prefsToggleBtn').addEventListener('click', () => {
+      trayPrefs.classList.toggle('open');
+    });
+
+    document.getElementById('otpInput').addEventListener('click', () => {
+      otpValue.textContent = clipboardCode;
+      otpValue.style.opacity = '1';
+      otpHint.textContent = '已粘贴';
+      hudPill.classList.remove('visible');
+    });
+
+    document.getElementById('trayDropzone').addEventListener('click', () => {
+      toggleTray(false);
+      toggleIncomingApk(true);
+      presentHud(`
+        <span class="hud-source">发送给 OCE-AN10</span>
+        <span style="font-size:12.5px;color:#fff;font-weight:500">app-release.apk</span>
+        <span class="hud-copied-badge"><span class="check">✓</span> 已送达</span>
+      `, false, 3500);
+    });
+
+    const macRelaySwitch = document.getElementById('macRelaySwitch');
+    const trayDot = document.getElementById('trayDot');
+    const traySub = document.getElementById('traySub');
+    macRelaySwitch.addEventListener('click', () => {
+      const active = macRelaySwitch.classList.toggle('on');
+      trayDot.classList.toggle('paused', !active);
+      menuTrigger.classList.toggle('paused', !active);
+      traySub.textContent = active ? '192.168.43.158 · 在线' : '已暂停接收';
+    });
+
+    /* Android Interactions */
+    const physicalBridge = document.getElementById('physicalBridge');
+    const phoneStateTitle = document.getElementById('phoneStateTitle');
+    const phoneSub = document.getElementById('phoneSub');
+    const phoneTapHint = document.getElementById('phoneTapHint');
+
+    physicalBridge.addEventListener('click', () => {
+      const isPaused = physicalBridge.classList.toggle('paused');
+      physicalBridge.classList.toggle('active', !isPaused);
+      phoneStateTitle.textContent = isPaused ? '已暂停' : '已连接';
+      phoneSub.textContent = isPaused ? '暂停期间不接力验证码' : '短信验证码自动接力中';
+      phoneTapHint.textContent = isPaused ? '轻点连线恢复接力' : '轻点上方连线可随时暂停';
+    });
+
+    const phoneScrim = document.getElementById('phoneScrim');
+    const settingsSheet = document.getElementById('settingsSheet');
+    const shareOverlaySheet = document.getElementById('shareOverlaySheet');
+    const shareProgressFill = document.getElementById('shareProgressFill');
+    const shareSheetTitle = document.getElementById('shareSheetTitle');
+
+    document.getElementById('openSheetBtn').addEventListener('click', () => {
+      phoneScrim.classList.add('open');
+      settingsSheet.classList.add('open');
+    });
+
+    function closePhoneSheets() {
+      phoneScrim.classList.remove('open');
+      settingsSheet.classList.remove('open');
+      shareOverlaySheet.classList.remove('open');
+    }
+
+    function toggleIncomingApk(forceShow) {
+      const card = document.getElementById('incomingApkCard');
+      if (forceShow === true) {
+        card.classList.remove('hidden');
+      } else {
+        card.classList.toggle('hidden');
+      }
+    }
+
+    function triggerAndroidShareSheet() {
+      closePhoneSheets();
+      shareProgressFill.style.width = '0%';
+      shareSheetTitle.textContent = '正在投递到 MacBook Pro…';
+      phoneScrim.classList.add('open');
+      shareOverlaySheet.classList.add('open');
+      requestAnimationFrame(() => {
+        shareProgressFill.style.width = '100%';
+      });
+      setTimeout(() => {
+        shareSheetTitle.textContent = '✓ 已送达 MacBook Pro';
+        showFileHud();
+      }, 1150);
+      setTimeout(() => {
+        closePhoneSheets();
+      }, 2100);
+    }
+
+    // Show the signature OTP HUD on initial load
+    setTimeout(showOtpHud, 450);
+  </script>
+</body>
+</html>

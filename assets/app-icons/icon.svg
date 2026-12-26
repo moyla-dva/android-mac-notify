@@ -1,6 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="230" fill="#120F1E"/>
-  <path d="M 256 512 Q 512 210 768 512" fill="none" stroke="#F0C96A" stroke-width="42" stroke-linecap="round"/>
-  <circle cx="256" cy="512" r="72" fill="#E8E0FF"/>
-  <circle cx="768" cy="512" r="72" fill="#F0C96A"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#191B1E"/>
+      <stop offset="100%" stop-color="#0B0C0E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="52%" r="44%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F5F4F0"/>
+      <stop offset="52%" stop-color="#8FE8C4"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="230" fill="url(#glow)"/>
+  <rect x="4" y="4" width="1016" height="1016" rx="226" fill="none" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="8"/>
+  <path d="M 276 552 Q 512 266 748 552" fill="none" stroke="url(#arc)" stroke-width="44" stroke-linecap="round"/>
+  <circle cx="276" cy="552" r="88" fill="#F5F4F0"/>
+  <circle cx="748" cy="552" r="130" fill="none" stroke="#34D399" stroke-opacity="0.24" stroke-width="8"/>
+  <circle cx="748" cy="552" r="88" fill="#34D399"/>
 </svg>

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "policy": "verification_code_only",
+  "description": "Canonical verification-code detection rules shared conceptually and verified via regression fixtures by both Android and macOS clients.",
+  "keywords": [
+    "验证码",
+    "校验码",
+    "动态码",
+    "动态密码",
+    "登录码",
+    "短信码",
+    "安全码",
+    "提取码",
+    "verification code",
+    "security code",
+    "one-time code",
+    "otp",
+    "code"
+  ],
+  "patterns": {
+    "digitCode": "(?<!\\d)\\d{4,8}(?!\\d)",
+    "alphaNumericCode": "(?<![A-Za-z0-9])[A-Za-z0-9]{4,8}(?![A-Za-z0-9])",
+    "urlStrip": "https?://[^\\s<>\"']+"
+  }
+}

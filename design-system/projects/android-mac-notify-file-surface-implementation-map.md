@@ -8,8 +8,8 @@ It answers one question:
 
 It is downstream of:
 
-- [android-mac-notify-file-surface-functional-rules.md](/Users/vainve/android-mac-notify/design-system/projects/android-mac-notify-file-surface-functional-rules.md)
-- [mac-review-surfaces-extension-v2.html](/Users/vainve/android-mac-notify/design-previews/mac-review-surfaces-extension-v2.html)
+- [android-mac-notify-file-surface-functional-rules.md](android-mac-notify-file-surface-functional-rules.md)
+- [mac-review-surfaces-extension-v2.html](../../design-previews/mac-review-surfaces-extension-v2.html)
 
 ## 1. Already Implemented In Code
 
@@ -24,8 +24,8 @@ Status: **implemented**
 
 Code:
 
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:106)
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:118)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L106)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L118)
 
 Meaning for UI:
 
@@ -43,12 +43,12 @@ Status: **implemented**
 
 Code:
 
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:87)
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:97)
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:101)
-- [AppSharedFileCommandController.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift:17)
-- [AppSharedFileCommandController.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift:42)
-- [AppSharedFileCommandController.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift:52)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L87)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L97)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L101)
+- [AppSharedFileCommandController.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift#L17)
+- [AppSharedFileCommandController.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift#L42)
+- [AppSharedFileCommandController.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift#L52)
 
 Meaning for UI:
 
@@ -66,10 +66,10 @@ Status: **implemented**
 
 Code:
 
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:23)
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:127)
-- [LocalServer.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Services/LocalServer.swift:64)
-- [OutboundFileStore.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Services/OutboundFileStore.swift:17)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L23)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L127)
+- [LocalServer.swift](../../mac/app/Sources/AndroidMacNotifyMac/Services/LocalServer.swift#L64)
+- [OutboundFileStore.swift](../../mac/app/Sources/AndroidMacNotifyMac/Services/OutboundFileStore.swift#L17)
 
 Meaning for UI:
 
@@ -86,11 +86,11 @@ Status: **implemented**
 
 Code:
 
-- [AppStateDisplayProjection.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppStateDisplayProjection.swift:39)
-- [MainWindowView.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowView.swift:782)
-- [SharedFileDeliveryViews.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/SharedFileDeliveryViews.swift:8)
-- [AppSharedFileCommandController.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift:59)
-- [AppSharedFileCommandController.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift:74)
+- [AppStateDisplayProjection.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppStateDisplayProjection.swift#L39)
+- [MainWindowView.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowView.swift#L782)
+- [SharedFileDeliveryViews.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/SharedFileDeliveryViews.swift#L8)
+- [AppSharedFileCommandController.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift#L59)
+- [AppSharedFileCommandController.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift#L74)
 
 Meaning for UI:
 
@@ -112,7 +112,7 @@ Current surface:
 
 Code:
 
-- [SettingsSections.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/SettingsSections.swift:54)
+- [SettingsSections.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/SettingsSections.swift#L54)
 
 Needed:
 
@@ -142,8 +142,8 @@ Current source of truth:
 
 Code:
 
-- [AppStateDisplayProjection.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppStateDisplayProjection.swift:67)
-- [MainWindowView.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowView.swift:828)
+- [AppStateDisplayProjection.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppStateDisplayProjection.swift#L67)
+- [MainWindowView.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowView.swift#L828)
 
 Needed:
 
@@ -165,9 +165,9 @@ Current real behavior:
 
 Code:
 
-- [LocalOutboxHandler.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Services/LocalOutboxHandler.swift:80)
-- [OutboundFileStore.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Services/OutboundFileStore.swift:68)
-- [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:136)
+- [LocalOutboxHandler.swift](../../mac/app/Sources/AndroidMacNotifyMac/Services/LocalOutboxHandler.swift#L80)
+- [OutboundFileStore.swift](../../mac/app/Sources/AndroidMacNotifyMac/Services/OutboundFileStore.swift#L68)
+- [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L136)
 
 What is missing:
 

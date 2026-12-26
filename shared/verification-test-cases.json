@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "cn-sms-standard-space",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "1069",
+      "text": "您的验证码是 482913，5 分钟内有效。",
+      "isOngoing": false,
+      "shouldRelay": true,
+      "expectedCode": "482913"
+    },
+    {
+      "id": "cn-sms-code-touches-keyword",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "10691039870000000112",
+      "text": "...登录，验证码727520，切勿将验证码泄露于他人，本条验证码有效期15分钟。",
+      "isOngoing": false,
+      "shouldRelay": true,
+      "expectedCode": "727520"
+    },
+    {
+      "id": "cn-sms-leading-zeros-numeric-sender",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "106814270015948",
+      "text": "…您的验证码是 004488，请于15分钟内正确输入。",
+      "isOngoing": false,
+      "shouldRelay": true,
+      "expectedCode": "004488"
+    },
+    {
+      "id": "cn-sms-alphanumeric-code",
+      "packageName": "com.google.android.apps.messaging",
+      "appName": "信息",
+      "title": "网盘通知",
+      "text": "文件提取码AB12，请妥善保管。",
+      "isOngoing": false,
+      "shouldRelay": true,
+      "expectedCode": "AB12"
+    },
+    {
+      "id": "en-otp-standard",
+      "packageName": "com.google.android.apps.messaging",
+      "appName": "Messages",
+      "title": "GitHub",
+      "text": "Your GitHub verification code is 639104. It expires in 10 minutes.",
+      "isOngoing": false,
+      "shouldRelay": true,
+      "expectedCode": "639104"
+    },
+    {
+      "id": "keyword-without-code-rejects-sender-number",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "1069",
+      "text": "您的验证码已发送，请稍后查看。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "url-digits-not-treated-as-code",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "安全提醒",
+      "text": "请点击 https://example.com/code/123456 查看详情",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "ongoing-notification-never-relays",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "正在同步",
+      "text": "验证码 123456 同步中",
+      "isOngoing": true,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "im-chat-message-does-not-relay",
+      "packageName": "org.telegram.messenger",
+      "appName": "Telegram",
+      "title": "朋友",
+      "text": "今天晚上一起吃饭吗？",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "wechat-message-does-not-relay",
+      "packageName": "com.tencent.mm",
+      "appName": "微信",
+      "title": "张三",
+      "text": "资料发你邮箱了 https://example.com/doc",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "delivery-status-does-not-relay",
+      "packageName": "com.sankuai.meituan.takeoutnew",
+      "appName": "美团外卖",
+      "title": "美团外卖",
+      "text": "骑手正在配送，预计 10 分钟送达。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "marketing-promo-does-not-relay",
+      "packageName": "com.taobao.taobao",
+      "appName": "淘宝",
+      "title": "五一特惠限时立省",
+      "text": "会员福利大放送，领券低至 7.9 元。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "generic-bank-bill-does-not-relay",
+      "packageName": "com.example.bank",
+      "appName": "招商银行",
+      "title": "账户提醒",
+      "text": "您的电子账单已生成，本期应还款金额为人民币 0.00 元。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    }
+  ]
+}

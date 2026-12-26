@@ -4,15 +4,15 @@ This is the project-specific rule packet for Android Mac Notify.
 
 It is generated from the universal method in:
 
-- [PRODUCT-DESIGN-SYSTEM-V4.md](/Users/vainve/android-mac-notify/design-system/PRODUCT-DESIGN-SYSTEM-V4.md)
-- [DESIGN-SYSTEM-STACK.md](/Users/vainve/android-mac-notify/design-system/DESIGN-SYSTEM-STACK.md)
+- [PRODUCT-DESIGN-SYSTEM-V4.md](../PRODUCT-DESIGN-SYSTEM-V4.md)
+- [DESIGN-SYSTEM-STACK.md](../DESIGN-SYSTEM-STACK.md)
 
 Its current authority chain is:
 
-- [android-mac-notify-product-planning-packet.md](/Users/vainve/android-mac-notify/design-system/projects/android-mac-notify-product-planning-packet.md) as the planning authority
-- [relay-direction-board-v2.html](/Users/vainve/android-mac-notify/design-previews/relay-direction-board-v2.html) as the chosen surface-claim direction
-- [android-mac-notify-frontend-only-v1.html](/Users/vainve/android-mac-notify/design-previews/android-mac-notify-frontend-only-v1.html) as the current language master specimen
-- [android-mac-notify-extracted-specimen-v2.html](/Users/vainve/android-mac-notify/design-previews/android-mac-notify-extracted-specimen-v2.html) as the current implementation-target specimen
+- [android-mac-notify-product-planning-packet.md](android-mac-notify-product-planning-packet.md) as the planning authority
+- [relay-direction-board-v2.html](../../design-previews/relay-direction-board-v2.html) as the chosen surface-claim direction
+- [android-mac-notify-frontend-only-v1.html](../../design-previews/android-mac-notify-frontend-only-v1.html) as the current language master specimen
+- [android-mac-notify-extracted-specimen-v2.html](../../design-previews/android-mac-notify-extracted-specimen-v2.html) as the current implementation-target specimen
 
 This packet is not a universal design-system rule.
 It only governs this product.
@@ -370,7 +370,7 @@ Motion stance:
 
 ### Directional claim
 
-- [relay-direction-board-v2.html](/Users/vainve/android-mac-notify/design-previews/relay-direction-board-v2.html)
+- [relay-direction-board-v2.html](../../design-previews/relay-direction-board-v2.html)
 
 Status:
 
@@ -385,7 +385,7 @@ Controls:
 
 ### Current visual authority
 
-- [android-mac-notify-frontend-only-v1.html](/Users/vainve/android-mac-notify/design-previews/android-mac-notify-frontend-only-v1.html)
+- [android-mac-notify-frontend-only-v1.html](../../design-previews/android-mac-notify-frontend-only-v1.html)
 
 Status:
 
@@ -402,7 +402,7 @@ Controls:
 
 ### Current landing specimen
 
-- [android-mac-notify-extracted-specimen-v2.html](/Users/vainve/android-mac-notify/design-previews/android-mac-notify-extracted-specimen-v2.html)
+- [android-mac-notify-extracted-specimen-v2.html](../../design-previews/android-mac-notify-extracted-specimen-v2.html)
 
 Status:
 
@@ -416,7 +416,7 @@ Controls:
 
 ### Non-controlling comparative artifact
 
-- [android-mac-notify-converged-specimen-v1.html](/Users/vainve/android-mac-notify/design-previews/android-mac-notify-converged-specimen-v1.html)
+- [android-mac-notify-converged-specimen-v1.html](../../design-previews/android-mac-notify-converged-specimen-v1.html)
 
 Status:
 
@@ -430,24 +430,23 @@ Use:
 
 ### Keep
 
-- [StatusMenuView.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/StatusMenuView.swift): the menu bar already acts like a compact action surface instead of a full micro-app.
-- [RelayMacTheme.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/RelayMacTheme.swift): dark semantic base is directionally correct.
-- [ShareDeliveryScreen.kt](/Users/vainve/android-mac-notify/android/app/src/main/java/com/vainve/androidmacnotify/ui/pairing/ShareDeliveryScreen.kt): file delivery is already treated as a focused task surface rather than a full file manager.
-- [ConnectionSections.kt](/Users/vainve/android-mac-notify/android/app/src/main/java/com/vainve/androidmacnotify/ui/pairing/ConnectionSections.kt): the relay state is already framed around readiness and connection.
+- [StatusMenuView.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/StatusMenuView.swift): the menu bar already acts like a compact action surface instead of a full micro-app.
+- [RelayMacTheme.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/RelayMacTheme.swift): dark semantic base is directionally correct.
+- [ShareDeliveryScreen.kt](../../android/app/src/main/java/com/vainve/androidmacnotify/ui/pairing/ShareDeliveryScreen.kt): file delivery is already treated as a focused task surface rather than a full file manager.
+- [ConnectionSections.kt](../../android/app/src/main/java/com/vainve/androidmacnotify/ui/pairing/ConnectionSections.kt): the relay state is already framed around readiness and connection.
+- [StatusMenuRows.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/StatusMenuRows.swift) & [StatusMenuHeader.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/StatusMenuHeader.swift): the menu bar has successfully regained harder primary-vs-secondary action hierarchy and truthful operational connection-state.
+- [MainWindowRelayRecordListView.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowRelayRecordListView.swift): the ledger correctly uses row-based rendering instead of generic card-grid treatments.
 
 ### Change
 
-- [MainWindowView.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowView.swift): the main window should become more explicitly history-first and less like equal-weight feature navigation.
-- [AndroidMacNotifyApp.kt](/Users/vainve/android-mac-notify/android/app/src/main/java/com/vainve/androidmacnotify/ui/AndroidMacNotifyApp.kt): Android navigation should continue to feel like support surfaces around relay, not three equally loud product centers.
+- [MainWindowView.swift](../../mac/app/Sources/AndroidMacNotifyMac/Views/MainWindowView.swift): the main window should become more explicitly history-first and less like equal-weight feature navigation.
+- [AndroidMacNotifyApp.kt](../../android/app/src/main/java/com/vainve/androidmacnotify/ui/AndroidMacNotifyApp.kt): Android navigation should continue to feel like support surfaces around relay, not three equally loud product centers.
 - Mac main-window grouping should move closer to `动作 / 系统` logic, even if implementation modules remain separate under the hood.
-- The Mac menu bar should regain harder primary-vs-secondary action hierarchy instead of flattening all actions into similarly quiet pills.
-- Connection-state copy on the edge surface should be more truthful and operational, not replaced by less useful aggregate counts.
 
 ### Remove
 
 - any assumption that the Mac main window is the product's daily primary battleground
 - any drift toward full symmetric "manage everything everywhere" UX
-- any generic card-grid treatment for the Mac review surface
 
 ## 10. Allowed And Forbidden Divergence
 

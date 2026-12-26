@@ -51,7 +51,7 @@ Defines:
 
 Current file:
 
-- [PRODUCT-DESIGN-SYSTEM-V4.md](/Users/vainve/android-mac-notify/design-system/PRODUCT-DESIGN-SYSTEM-V4.md)
+- [PRODUCT-DESIGN-SYSTEM-V4.md](PRODUCT-DESIGN-SYSTEM-V4.md)
 
 ### Layer 2: Skill Runtime
 

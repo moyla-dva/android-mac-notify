@@ -1,7 +1,7 @@
 # Design System Handoff Templates
 
 Use this file when the abstract handoff boundary in
-[PRODUCT-DESIGN-SYSTEM-V4.md](/Users/vainve/android-mac-notify/design-system/PRODUCT-DESIGN-SYSTEM-V4.md)
+[PRODUCT-DESIGN-SYSTEM-V4.md](PRODUCT-DESIGN-SYSTEM-V4.md)
 is too open-ended for consistent execution.
 
 Every handoff still answers the same four questions:

@@ -26,14 +26,14 @@ It should help the user understand and operate two relay paths:
 These behaviors already exist and should be treated as current truth:
 
 - `Mac -> Android` file sending uses a file picker, not a fixed source folder.
-  - See [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:107)
+  - See [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L107)
 - Multiple file selection is supported for outbound sending.
-  - See [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:111)
+  - See [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L111)
 - The Android-to-Mac save directory is customizable.
-  - See [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:88)
-  - See [AppSharedFileCommandController.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift:17)
+  - See [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L88)
+  - See [AppSharedFileCommandController.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppSharedFileCommandController.swift#L17)
 - There is also a restore-to-default behavior for the save directory.
-  - See [AppState.swift](/Users/vainve/android-mac-notify/mac/app/Sources/AndroidMacNotifyMac/AppState.swift:97)
+  - See [AppState.swift](../../mac/app/Sources/AndroidMacNotifyMac/AppState.swift#L97)
 
 ## 3. Surface Responsibilities
 
