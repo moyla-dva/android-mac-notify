@@ -9,9 +9,7 @@ struct AppDiagnosticStateSnapshot {
     let macDeviceId: String?
     let macDisplayName: String
     let pairedDeviceName: String?
-    let statusCard: StatusCardState?
     let sharedFileReceiveStatus: SharedFileReceiveStatus?
-    let recentStatusCards: [StatusCardState]
     let pendingPairingRequests: [PairingApprovalRequest]
     let notificationsReceived: Int
     let actionFeedbackMessage: String?
@@ -82,9 +80,7 @@ struct AppDiagnosticStateWriter {
             "macDeviceId": optional(snapshot.macDeviceId),
             "macDisplayName": snapshot.macDisplayName,
             "pairedDeviceName": optional(snapshot.pairedDeviceName),
-            "statusCard": optional(snapshot.statusCard.map(statusCardPayload)),
             "sharedFileReceiveStatus": optional(snapshot.sharedFileReceiveStatus.map(sharedFileReceiveStatusPayload)),
-            "statusCardHistory": snapshot.recentStatusCards.map(statusCardPayload),
             "pendingPairingRequests": snapshot.pendingPairingRequests.map(pairingRequestPayload),
             "notificationsReceived": snapshot.notificationsReceived,
             "actionFeedbackMessageLength": optional(snapshot.actionFeedbackMessage?.count),
@@ -95,20 +91,6 @@ struct AppDiagnosticStateWriter {
             "lastNotification": optional(snapshot.lastNotificationSummary.map(notificationPayload)),
             "transientNotifications": snapshot.transientNotifications.map(transientNotificationPayload),
             "lastError": optional(snapshot.lastError),
-        ]
-    }
-
-    private func statusCardPayload(for card: StatusCardState) -> [String: Any] {
-        [
-            "id": card.id,
-            "category": card.category.rawValue,
-            "sourceEventId": card.sourceEventId,
-            "appName": card.appName,
-            "titleLength": card.title.count,
-            "detailLength": card.detail.count,
-            "stage": card.stage.rawValue,
-            "etaText": optional(card.etaText),
-            "updatedAt": card.updatedAt,
         ]
     }
 

@@ -117,15 +117,6 @@ enum NotificationPresenter {
     }
 
     private static func contentPlan(for summary: LocalNotificationSummary) -> NotificationContentPlan {
-        if summary.ruleDecision.primarySurface == .statusCard,
-           let card = StatusCardClassifier.cardState(from: summary) {
-            return NotificationContentPlan(
-                title: card.title,
-                subtitle: card.appName,
-                body: card.detail
-            )
-        }
-
         if let verificationCode = summary.verificationCode {
             let title: String
             if let senderLabel = summary.verificationSenderLabel {

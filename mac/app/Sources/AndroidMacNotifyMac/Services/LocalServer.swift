@@ -65,10 +65,43 @@ actor LocalServer {
         routingState.sharedFileDirectoryURL = directoryURL
     }
 
-    func enqueueOutboundFiles(_ fileURLs: [URL]) -> [OutboundFileRecord] {
-        let records = routingState.outboundFileStore.enqueue(fileURLs: fileURLs, now: runtime.nowMillis())
-        broadcastEvent(name: "outbox_changed", data: "")
+    func enqueueOutboundFiles(_ fileURLs: [URL]) async -> [OutboundFileRecord] {
+        let stagingDir = routingState.outboundFileStore.stagingDirectory
+        let now = runtime.nowMillis()
+        let records = await Task.detached(priority: .userInitiated) {
+            OutboundFileStore.stageFiles(fileURLs: fileURLs, stagingDirectoryURL: stagingDir, now: now)
+        }.value
+        routingState.outboundFileStore.register(records: records)
+        if !records.isEmpty {
+            broadcastEvent(name: LocalWebSocketEventCodec.outboxChangedEventName, data: "")
+        }
         return records
+    }
+
+    func broadcastSharedText(_ text: String) async -> Int {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return 0
+        }
+        let entries = realtimeConnections.webSocketConnectionEntries
+        guard !entries.isEmpty,
+              let payloadText = try? LocalRealtimeBroadcaster.webSocketEventText(
+                  name: LocalWebSocketEventCodec.sharedTextEventName,
+                  data: trimmed
+              ) else {
+            return 0
+        }
+
+        var deliveredCount = 0
+        for (id, connection) in entries {
+            do {
+                try await sendWebSocketMessage(payloadText, on: connection)
+                deliveredCount += 1
+            } catch {
+                removeWebSocketConnection(id: id)
+            }
+        }
+        return deliveredCount
     }
 
     func currentOutboundFiles() -> [OutboundFileRecord] {
@@ -159,6 +192,7 @@ actor LocalServer {
             )
         }
         routingState.outboundFileStore.removeAll()
+        realtimeConnections.cancelAll()
 
         lifecycleCoordinator.rotatePairingTokenIfRunning(
             endpoint: endpoint,
@@ -289,6 +323,26 @@ actor LocalServer {
     }
 
     private func finalize(_ finalization: LocalRouteFinalization) async {
+        let now = runtime.nowMillis()
+        for event in finalization.events {
+            switch event {
+            case let .sharedText(deviceId, text, sharedAt):
+                if let summary = SharedTextEventFactory.summary(
+                    deviceId: deviceId,
+                    text: text,
+                    sharedAt: sharedAt
+                ) {
+                    routingState.notificationIngestStore.recordSummary(summary, now: now)
+                }
+            case let .sharedFile(receipt):
+                let summary = SharedFileActionFactory.summary(from: receipt)
+                routingState.notificationIngestStore.recordSummary(summary, now: now)
+            case let .deviceUnregistered(deviceId):
+                realtimeConnections.cancelConnections(forDeviceId: deviceId)
+            default:
+                break
+            }
+        }
         await persistState(for: finalization)
         if finalization.shouldEmitPairingTokenUpdate {
             emitPairingTokenUpdatedIfRunning()
@@ -364,14 +418,14 @@ actor LocalServer {
     func handleSSEConnection(request: HTTPRequest, connection: NWConnection, responder: LocalHTTPConnectionResponder) async {
         let authenticator = LocalDeviceAuthenticator()
         do {
-            _ = try authenticator.requireAuthenticatedDeviceId(
+            let deviceId = try authenticator.requireAuthenticatedDeviceId(
                 headers: request.headers,
                 registry: routingState.sessionStore.deviceRegistry
             )
 
             try await sendRawData(LocalSSEEventCodec.responseHeaders, on: connection)
 
-            let id = realtimeConnections.insertSSE(connection)
+            let id = realtimeConnections.insertSSE(connection, deviceId: deviceId)
 
             connection.stateUpdateHandler = { [weak self] state in
                 switch state {
@@ -412,6 +466,20 @@ actor LocalServer {
         LocalRealtimeBroadcaster.sendSSEKeepAlives(to: realtimeConnections.sseConnectionEntries) { [weak self] id in
             Task { [weak self] in
                 await self?.removeSSEConnection(id: id)
+            }
+        }
+        for (id, connection) in realtimeConnections.webSocketConnectionEntries {
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.sendWebSocketFrame(
+                        opcode: LocalWebSocketOpcode.ping.rawValue,
+                        payload: Data(),
+                        on: connection
+                    )
+                } catch {
+                    await self.removeWebSocketConnection(id: id)
+                }
             }
         }
     }
@@ -462,7 +530,7 @@ actor LocalServer {
     func handleWebSocketConnection(request: HTTPRequest, connection: NWConnection, responder: LocalHTTPConnectionResponder) async {
         let authenticator = LocalDeviceAuthenticator()
         do {
-            _ = try authenticator.requireAuthenticatedDeviceId(
+            let deviceId = try authenticator.requireAuthenticatedDeviceId(
                 headers: request.headers,
                 registry: routingState.sessionStore.deviceRegistry
             )
@@ -480,7 +548,7 @@ actor LocalServer {
 
             try await sendRawData(Data(handshakeResponse.utf8), on: connection)
 
-            let id = realtimeConnections.insertWebSocket(connection)
+            let id = realtimeConnections.insertWebSocket(connection, deviceId: deviceId)
 
             connection.stateUpdateHandler = { [weak self] state in
                 switch state {

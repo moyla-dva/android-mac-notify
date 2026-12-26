@@ -68,7 +68,7 @@ enum AppLocalServerRuntimeProjector {
         now: Int64,
         connectionStateProjector: AppConnectionStateProjector
     ) -> AppLocalServerSnapshotProjection {
-        let recentNotifications = NotificationHistoryPolicy.visibleSummaries(
+        let recentNotifications = NotificationHistoryPolicy.storedSummaries(
             from: snapshot.recentNotifications,
             now: now
         )

@@ -2,8 +2,8 @@ import Foundation
 
 enum VerificationCodeExtractor {
     private static let keywordPattern = #"(验证码|校验码|动态码|动态密码|短信码|安全码|提取码|登录码|\bverification\s+code\b|\bsecurity\s+code\b|\bone[- ]time\s+code\b|\botp\b|\bcode\b)"#
-    private static let digitPattern = #"\b\d{4,8}\b"#
-    private static let alphaNumericPattern = #"\b[A-Z0-9]{4,8}\b"#
+    private static let digitPattern = #"(?<![A-Za-z0-9])\d{4,8}(?![A-Za-z0-9])"#
+    private static let alphaNumericPattern = #"(?<![A-Za-z0-9])[A-Z0-9]{4,8}(?![A-Za-z0-9])"#
     private static let bracketedSenderPattern = #"[【\[]\s*([^\]】]{1,20})\s*[\]】]"#
     private static let serviceBeforeKeywordPattern = #"([A-Za-z0-9\p{Han}][A-Za-z0-9\p{Han}\s\-\._]{1,18}?)(?:的)?(?:验证码|校验码|动态码|动态密码|短信码|安全码|提取码|登录码)"#
     private static let loginToPattern = #"(?:登录|sign in to|for)\s+([A-Za-z0-9\p{Han}\-\._]{2,20})"#

@@ -37,6 +37,17 @@ struct LocalNotificationIngestStore: Sendable {
         recentNotifications.removeAll { $0.eventId == eventId }
     }
 
+    mutating func recordSummary(_ summary: LocalNotificationSummary, now: Int64) {
+        if NotificationHistoryPolicy.shouldPersist(summary, now: now) {
+            recentNotifications.removeAll { $0.eventId == summary.eventId }
+            recentNotifications.insert(summary, at: 0)
+        }
+        recentNotifications = NotificationHistoryPolicy.storedSummaries(from: recentNotifications, now: now)
+        acceptedEventIDs.insert(summary.eventId)
+        acceptedEventTimestampsById[summary.eventId] = now
+        pruneAcceptedEventIDs(now: now)
+    }
+
     mutating func ingest(
         payload: NotificationEventPayload,
         receivedAt: Int64
@@ -140,53 +151,8 @@ struct LocalNotificationIngestStore: Sendable {
                 defaultActionId: defaultActionId,
                 reasonCodes: reasonCodes + ["verification_code_detected"],
                 primarySurface: .systemNotification,
-                secondarySurfaces: [.actionInbox, .history, .statusCard],
+                secondarySurfaces: [.actionInbox, .history],
                 interruptionLevel: .urgent,
-                persistencePolicy: .record,
-                statusCardPolicy: nil,
-                privacyLevel: .standard
-            )
-
-        case .delivery:
-            return RuleDecision(
-                shouldPresentSystemNotification: false,
-                historyPolicy: .record,
-                visibleActionIds: visibleActionIds,
-                defaultActionId: defaultActionId,
-                reasonCodes: reasonCodes + ["delivery_status_update"],
-                primarySurface: .statusCard,
-                secondarySurfaces: [.history],
-                interruptionLevel: .passive,
-                persistencePolicy: .record,
-                statusCardPolicy: .quietUpdate,
-                privacyLevel: .standard
-            )
-
-        case .chat:
-            return RuleDecision(
-                shouldPresentSystemNotification: true,
-                historyPolicy: .record,
-                visibleActionIds: visibleActionIds,
-                defaultActionId: defaultActionId,
-                reasonCodes: reasonCodes + ["chat_message"],
-                primarySurface: .systemNotification,
-                secondarySurfaces: [.history],
-                interruptionLevel: .notify,
-                persistencePolicy: .record,
-                statusCardPolicy: nil,
-                privacyLevel: .standard
-            )
-
-        case .marketing:
-            return RuleDecision(
-                shouldPresentSystemNotification: false,
-                historyPolicy: .record,
-                visibleActionIds: visibleActionIds,
-                defaultActionId: defaultActionId,
-                reasonCodes: reasonCodes + ["low_value_history_only", "marketing_noise"],
-                primarySurface: .history,
-                secondarySurfaces: [],
-                interruptionLevel: InterruptionLevel.none,
                 persistencePolicy: .record,
                 statusCardPolicy: nil,
                 privacyLevel: .standard

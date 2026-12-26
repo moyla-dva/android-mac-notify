@@ -51,6 +51,6 @@ enum AppNotificationEventProjector {
             notifications.insert(summary, at: 0)
         }
 
-        return NotificationHistoryPolicy.visibleSummaries(from: notifications, now: now)
+        return NotificationHistoryPolicy.storedSummaries(from: notifications, now: now)
     }
 }

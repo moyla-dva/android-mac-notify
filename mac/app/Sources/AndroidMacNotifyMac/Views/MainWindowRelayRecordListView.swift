@@ -5,17 +5,15 @@ enum LedgerFilter: String, CaseIterable, Identifiable {
     case codes
     case links
     case files
-    case blocked
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .all: return "ALL"
-        case .codes: return "CODES"
-        case .links: return "LINKS"
-        case .files: return "FILES"
-        case .blocked: return "BLOCKED"
+        case .all: return "全部"
+        case .codes: return "验证码"
+        case .links: return "链接"
+        case .files: return "文件"
         }
     }
 }
@@ -32,267 +30,224 @@ struct RelayRecordListView: View {
         case .codes:
             return notifications.filter { $0.verificationCode != nil }
         case .links:
-            return notifications.filter { $0.ruleDecision.reasonCodes.contains("link_detected") }
+            return notifications.filter {
+                $0.ruleDecision.reasonCodes.contains("link_detected")
+                    || $0.visibleActionCandidates.contains(where: { $0.kind == .openLink })
+            }
         case .files:
             return notifications.filter(\.isSharedFileReceipt)
-        case .blocked:
-            return notifications.filter(\.isLowValueHistoryOnly)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(LedgerFilter.allCases) { filter in
-                    Button {
+                    FilterPill(
+                        title: filter.title,
+                        isSelected: selectedFilter == filter
+                    ) {
                         selectedFilter = filter
-                    } label: {
-                        Text(filter.title)
-                            .font(.system(size: 9.5, design: .monospaced).weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .foregroundStyle(selectedFilter == filter ? RelayMacTheme.primaryText : RelayMacTheme.secondaryText)
-                            .background(
-                                selectedFilter == filter ? RelayMacTheme.selected : Color.clear,
-                                in: Capsule()
-                            )
-                            .overlay(
-                                Capsule()
-                                    .stroke(selectedFilter == filter ? RelayMacTheme.primaryText : RelayMacTheme.borderStrong, lineWidth: 1)
-                            )
                     }
-                    .buttonStyle(.plain)
+                }
+                Spacer()
+                if !notifications.isEmpty {
+                    Button("清空") {
+                        appState.clearNotificationHistory()
+                    }
+                    .buttonStyle(RelayFooterButtonStyle(foreground: RelayMacTheme.mutedText))
+                    .font(.system(size: 11.5))
                 }
             }
-            .padding(.bottom, 6)
 
             if filteredNotifications.isEmpty {
-                RelayRecordEmptyState(
-                    systemImage: "tray",
-                    title: "没有匹配的记录",
-                    message: "当前筛选条件下暂无接力记录。"
+                HStack(spacing: 12) {
+                    Image(systemName: "tray")
+                        .font(.system(size: 16))
+                        .foregroundStyle(RelayMacTheme.mutedText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("暂无接力记录")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text("收到的文件与手机分享链接会保留在这里。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(RelayMacTheme.secondaryText)
+                    }
+                    Spacer()
+                }
+                .padding(16)
+                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
                 )
             } else {
                 let rows = Array(filteredNotifications.prefix(40))
-
                 VStack(spacing: 0) {
                     ForEach(rows, id: \.eventId) { summary in
                         RelayRecordRow(summary: summary, appState: appState)
                         if summary.eventId != rows.last?.eventId {
-                            DottedDivider()
+                            Rectangle()
+                                .fill(Color.white.opacity(0.07))
+                                .frame(height: 1)
+                                .padding(.leading, 44)
                         }
                     }
                 }
+                .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                )
             }
         }
     }
 }
 
-private struct LedgerTypeTag: View {
-    let text: String
-    let color: Color
+private struct FilterPill: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 9, weight: .bold, design: .monospaced))
-            .foregroundStyle(color)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 3))
-            .overlay(
-                RoundedRectangle(cornerRadius: 3)
-                    .stroke(color.opacity(0.22), lineWidth: 1)
-            )
-    }
-}
-
-private struct DottedDivider: View {
-    var body: some View {
-        Line()
-            .stroke(style: StrokeStyle(lineWidth: 1, dash: [2]))
-            .foregroundStyle(RelayMacTheme.borderStrong)
-            .frame(height: 1)
-            .opacity(0.6)
-    }
-}
-
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: 0))
-        path.addLine(to: CGPoint(x: rect.width, y: 0))
-        return path
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? RelayMacTheme.primaryButtonInk : (isHovered ? .white : RelayMacTheme.secondaryText))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? RelayMacTheme.primaryButtonBackground : Color.white.opacity(isHovered ? 0.08 : 0.04))
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(isSelected ? Color.clear : Color.white.opacity(0.10), lineWidth: 1)
+                )
+        }
+        .buttonStyle(ConduitTactileButtonStyle())
+        .onHover { isHovered = $0 }
     }
 }
 
 private struct RelayRecordRow: View {
     let summary: LocalNotificationSummary
     @ObservedObject var appState: AppState
+    @State private var isHovered = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        let primaryAction = appState.visibleActionCandidates(for: summary, hidingCompletedActions: false).first
+
+        HStack(alignment: .center, spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(0.07))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
+                Text(glyph)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 28, height: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(primaryLine)
+                    .font(.system(size: 13, weight: .medium, design: summary.verificationCode != nil ? .monospaced : .default))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                Text("\(summary.displayAppName) · \(typeText)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(RelayMacTheme.mutedText)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
             Text(summary.receivedDate, style: .time)
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(RelayMacTheme.secondaryText)
-                .frame(width: 58, alignment: .leading)
+                .font(.system(size: 11, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(RelayMacTheme.mutedText)
 
-            LedgerTypeTag(text: typeText, color: typeColor)
-                .frame(width: 52, alignment: .center)
-
-            Text(summary.displayAppName)
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(RelayMacTheme.secondaryText)
-                .lineLimit(1)
-                .frame(width: 80, alignment: .leading)
-
-            Text(primaryLine)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(primaryColor)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text(outcomeText)
-                .font(.system(.caption2, design: .monospaced).weight(.bold))
-                .foregroundStyle(outcomeColor)
-                .frame(width: 66, alignment: .trailing)
+            if let primaryAction {
+                Button(actionTitle(for: primaryAction)) {
+                    appState.execute(action: primaryAction, from: summary)
+                }
+                .buttonStyle(ConduitGhostPillButtonStyle())
+            } else {
+                Text(outcomeText)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(outcomeColor)
+                    .frame(minWidth: 44, alignment: .trailing)
+            }
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(isHovered ? Color.white.opacity(0.04) : Color.clear)
+        .onHover { isHovered = $0 }
+    }
+
+    private var glyph: String {
+        if summary.verificationCode != nil { return "#" }
+        if summary.isSharedFileReceipt { return "↓" }
+        if summary.visibleActionCandidates.contains(where: { $0.kind == .openLink }) { return "↗" }
+        return "T"
     }
 
     private var typeText: String {
-        if summary.verificationCode != nil {
-            return "CODE"
-        }
-        if summary.ruleDecision.reasonCodes.contains("link_detected") {
-            return "LINK"
-        }
-        if summary.isSharedFileReceipt {
-            return "FILE"
-        }
-        if summary.isLowValueHistoryOnly {
-            return "BLOCKED"
-        }
-        if summary.displayAppName.lowercased().contains("system") || summary.displayAppName.lowercased().contains("heartbeat") {
-            return "SYSTEM"
-        }
-        return "TEXT"
-    }
-
-    private var typeColor: Color {
-        switch typeText {
-        case "CODE":
-            return RelayMacTheme.warning
-        case "LINK":
-            return RelayMacTheme.action
-        case "FILE":
-            return RelayMacTheme.accent
-        case "BLOCKED":
-            return RelayMacTheme.danger
-        case "SYSTEM":
-            return Color(red: 0.62, green: 0.44, blue: 0.78)
-        default:
-            return RelayMacTheme.mutedText
-        }
+        if summary.verificationCode != nil { return "验证码" }
+        if summary.isSharedFileReceipt { return "文件" }
+        if summary.visibleActionCandidates.contains(where: { $0.kind == .openLink }) { return "链接" }
+        return "文本"
     }
 
     private var primaryLine: String {
-        if let verificationCode = summary.verificationCode {
+        if let code = summary.verificationCode {
+            let grouped = VerificationCodeFormatter.groupedDisplay(code)
             if let sender = summary.verificationSenderLabel {
-                return "\(verificationCode) (\(sender))"
+                return "\(grouped)  \(sender)"
             }
-            return verificationCode
+            return grouped
         }
         if summary.isSharedFileReceipt {
             if let size = summary.sharedFileSizeText {
-                return "\(summary.title) (\(size))"
+                return "\(summary.title) · \(size)"
             }
             return summary.title
         }
-        if summary.isLowValueHistoryOnly {
-            return "\(summary.title)：\"\(summary.text)\""
-        }
-        if summary.displayAppName.lowercased().contains("heartbeat") || summary.displayAppName.lowercased().contains("system") {
-            return "\(summary.title) - \(summary.text)"
-        }
-        let cleanedTitle = summary.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleanedTitle.isEmpty ? summary.displaySourceTitle : cleanedTitle
-    }
-
-    private var primaryColor: Color {
-        summary.isLowValueHistoryOnly ? RelayMacTheme.secondaryText : RelayMacTheme.primaryText
+        let cleaned = summary.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? summary.primaryPreview : cleaned
     }
 
     private var outcomeText: String {
-        if !appState.failedActionResults(for: summary).isEmpty {
-            return "FAILED"
-        }
+        if !appState.failedActionResults(for: summary).isEmpty { return "失败" }
         if appState.isEventHandled(summary) {
-            if summary.verificationCode != nil {
-                return "COPIED"
-            }
-            if summary.ruleDecision.reasonCodes.contains("link_detected") {
-                return "OPENED"
-            }
-            if summary.isSharedFileReceipt {
-                return "SAVED"
-            }
-            return "DONE"
+            if summary.verificationCode != nil { return "已复制" }
+            if summary.isSharedFileReceipt { return "已保存" }
+            return "已处理"
         }
-        if summary.displayAppName.lowercased().contains("heartbeat") || summary.displayAppName.lowercased().contains("system") {
-            return "ACTIVE"
-        }
-        if summary.isLowValueHistoryOnly {
-            return "SILENT"
-        }
-        if summary.routesToActionInbox {
-            return "PENDING"
-        }
-        if summary.routesToHistory {
-            return "LOGGED"
-        }
-        return "IGNORED"
+        return "已记录"
     }
 
     private var outcomeColor: Color {
         switch outcomeText {
-        case "FAILED":
-            return RelayMacTheme.danger
-        case "COPIED", "OPENED", "SAVED", "DONE", "ACTIVE":
-            return RelayMacTheme.accent
-        case "PENDING":
-            return RelayMacTheme.warning
-        case "SILENT":
-            return RelayMacTheme.mutedText
-        default:
-            return RelayMacTheme.mutedText
+        case "失败": return RelayMacTheme.danger
+        case "已复制", "已保存", "已处理": return RelayMacTheme.accent
+        default: return RelayMacTheme.mutedText
         }
     }
-}
 
-private struct RelayRecordEmptyState: View {
-    let systemImage: String
-    let title: String
-    let message: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: systemImage)
-                .foregroundStyle(RelayMacTheme.secondaryText)
-                .frame(width: 24)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.callout.weight(.semibold))
-                Text(message)
-                    .font(.callout)
-                    .foregroundStyle(RelayMacTheme.secondaryText)
-            }
-
-            Spacer()
+    private func actionTitle(for action: ActionCandidate) -> String {
+        switch action.kind {
+        case .copyVerificationCode, .copyText, .copyFilePath: return "复制"
+        case .openLink, .openFile: return "打开"
+        case .revealFile: return "定位"
+        case .showNotification, .recordHistory: return action.title
         }
-        .padding(14)
-        .background(RelayMacTheme.surface, in: RoundedRectangle(cornerRadius: 8))
     }
 }

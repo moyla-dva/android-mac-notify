@@ -148,7 +148,16 @@ struct AppLocalServerRuntimeProjectionTests {
     }
 
     private func notificationSummary(eventId: String, receivedAt: Int64) -> LocalNotificationSummary {
-        LocalNotificationSummary(
+        let linkAction = ActionCandidate(
+            actionId: "act_\(eventId)_open-link-1",
+            sourceEventId: eventId,
+            kind: .openLink,
+            title: "打开链接",
+            value: "https://example.com",
+            priority: .medium,
+            payload: .link(url: "https://example.com")
+        )
+        return LocalNotificationSummary(
             eventId: eventId,
             deviceId: "android-test",
             appPackage: "com.example.browser",
@@ -157,8 +166,8 @@ struct AppLocalServerRuntimeProjectionTests {
             text: "https://example.com",
             receivedAt: receivedAt,
             verificationContext: nil,
-            actionCandidates: [],
-            ruleDecision: .passthrough(eventId: eventId, actionCandidates: [])
+            actionCandidates: [linkAction],
+            ruleDecision: .passthrough(eventId: eventId, actionCandidates: [linkAction])
         )
     }
 }

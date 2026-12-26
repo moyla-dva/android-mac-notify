@@ -24,6 +24,7 @@ final class AppSharedFileCommandController {
     }
 
     func chooseSaveDirectory(currentDirectoryURL: URL) -> URL? {
+        NSApplication.shared.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.title = "选择文件投递保存位置"
         panel.prompt = "选择"
@@ -52,8 +53,11 @@ final class AppSharedFileCommandController {
     func revealSaveDirectory(_ directoryURL: URL) -> AppCommandResult {
         do {
             try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-            NSWorkspace.shared.activateFileViewerSelecting([directoryURL])
-            return AppCommandResult(feedbackMessage: "已在 Finder 中显示保存位置")
+            let opened = NSWorkspace.shared.open(directoryURL)
+            if !opened {
+                NSWorkspace.shared.activateFileViewerSelecting([directoryURL])
+            }
+            return AppCommandResult(feedbackMessage: "已在 Finder 中打开保存目录")
         } catch {
             return AppCommandResult(
                 feedbackMessage: "打开保存位置失败",

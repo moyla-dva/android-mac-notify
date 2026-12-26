@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct FileLedgerView: View {
     @ObservedObject var appState: AppState
@@ -28,15 +29,15 @@ struct FileLedgerView: View {
             }
 
             RelaySectionHeader(
-                title: "来自 Android",
+                title: "手机发来的文件",
                 detail: appState.recentSharedFileDeliveryGroups.isEmpty ? "暂无" : "\(appState.recentSharedFileDeliveryGroups.count) 批"
             )
 
             if appState.recentSharedFileDeliveryGroups.isEmpty {
                 FileLedgerPlaceholderRow(
                     systemImage: "doc",
-                    title: "还没有文件投递记录",
-                    message: "收到的文件会在这里显示保存路径。"
+                    title: "还没有收到的文件",
+                    message: "从手机发送过来的文件会显示在这里。"
                 )
             } else {
                 let recentGroups = Array(appState.recentSharedFileDeliveryGroups.prefix(8))
@@ -57,136 +58,154 @@ struct FileLedgerView: View {
 
 private struct FileDirectoryOverviewCard: View {
     @ObservedObject var appState: AppState
+    @State private var isDropTargeted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             Button {
                 appState.chooseOutboundFilesForAndroid()
             } label: {
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(RelayMacTheme.surface)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.white.opacity(0.07))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(RelayMacTheme.borderStrong, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.white.opacity(0.10), lineWidth: 1)
                         )
-                        .frame(width: 58, height: 58)
+                        .frame(width: 46, height: 46)
                         .overlay {
-                            Image(systemName: "folder")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(RelayMacTheme.accent)
+                            Image(systemName: "arrow.up.doc")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(.white)
                         }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("发送入口")
-                            .font(.caption2.monospaced().weight(.semibold))
-                            .foregroundStyle(RelayMacTheme.mutedText)
-
-                        Text("点击文件夹选择要发送到手机的文件")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(RelayMacTheme.primaryText)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("发送文件到 \(appState.pairedDeviceName ?? "手机")")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
 
-                        Text("打开文件选择器，从 Mac 挑选要发送到手机的文件。")
-                            .font(.caption)
+                        Text("拖入文件至此、拖到菜单栏图标，或右键「打开方式」发送。")
+                            .font(.system(size: 11.5))
                             .foregroundStyle(RelayMacTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     Spacer(minLength: 12)
 
-                    Text("选择文件发送")
-                        .font(.caption2.monospaced().weight(.semibold))
-                        .foregroundStyle(Color.black.opacity(0.82))
-                        .padding(.horizontal, 9)
+                    Text("选择文件")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(RelayMacTheme.primaryButtonInk)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(RelayMacTheme.accent, in: Capsule())
+                        .background(RelayMacTheme.primaryButtonBackground, in: Capsule())
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RelayMacTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 8))
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(isDropTargeted ? RelayMacTheme.accent.opacity(0.10) : Color.white.opacity(0.04))
+                )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(RelayMacTheme.border, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            isDropTargeted ? RelayMacTheme.accent : Color.white.opacity(0.10),
+                            style: StrokeStyle(lineWidth: 1, dash: isDropTargeted ? [5, 3] : [])
+                        )
                 )
             }
-            .buttonStyle(.plain)
-
-            Divider()
-                .overlay(RelayMacTheme.border)
-
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "folder")
-                    .foregroundStyle(RelayMacTheme.secondaryText)
-                    .frame(width: 22, height: 22)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("接收保存目录")
-                            .font(.caption2.monospaced().weight(.semibold))
-                            .foregroundStyle(RelayMacTheme.mutedText)
-
-                        StateBadge(
-                            text: appState.sharedFileSaveDirectoryURL == nil ? "默认" : "自定义",
-                            tone: appState.sharedFileSaveDirectoryURL == nil ? .neutral : .accent
-                        )
+            .buttonStyle(ConduitTactileButtonStyle())
+            .onDrop(of: [UTType.fileURL], isTargeted: $isDropTargeted) { providers in
+                let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+                guard !fileProviders.isEmpty else { return false }
+                Task {
+                    var urls: [URL] = []
+                    for provider in fileProviders {
+                        if let url = await loadDroppedURL(from: provider) {
+                            urls.append(url)
+                        }
                     }
+                    if !urls.isEmpty {
+                        await MainActor.run {
+                            appState.enqueueOutboundFiles(urls)
+                        }
+                    }
+                }
+                return true
+            }
 
-                    Text(appState.effectiveSharedFileSaveDirectoryURL.path)
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(RelayMacTheme.primaryText)
-                        .textSelection(.enabled)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-
-                    Text(receiveDirectoryNote)
-                        .font(.caption)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "folder")
                         .foregroundStyle(RelayMacTheme.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                        .frame(width: 20, height: 20)
 
-                Spacer(minLength: 12)
-            }
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            Text("接收保存目录")
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text(appState.sharedFileSaveDirectoryURL == nil ? "默认" : "自定义")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(RelayMacTheme.mutedText)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Color.white.opacity(0.06), in: Capsule())
+                        }
 
-            HStack(spacing: 8) {
-                Button {
-                    appState.chooseSharedFileSaveDirectory()
-                } label: {
-                    Label("更改目录", systemImage: "folder.badge.gearshape")
-                }
-                .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .ghost)))
-
-                Button {
-                    appState.revealSharedFileSaveDirectory()
-                } label: {
-                    Label("打开目录", systemImage: "folder")
-                }
-                .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .ghost)))
-
-                if appState.sharedFileSaveDirectoryURL != nil {
-                    Button {
-                        appState.resetSharedFileSaveDirectory()
-                    } label: {
-                        Label("恢复默认", systemImage: "arrow.uturn.backward")
+                        Text(appState.effectiveSharedFileSaveDirectoryURL.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(RelayMacTheme.secondaryText)
+                            .textSelection(.enabled)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
-                    .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .ghost)))
+
+                    Spacer(minLength: 8)
+
+                    HStack(spacing: 6) {
+                        Button("更改") {
+                            appState.chooseSharedFileSaveDirectory()
+                        }
+                        .buttonStyle(ConduitGhostPillButtonStyle())
+
+                        Button("打开") {
+                            appState.revealSharedFileSaveDirectory()
+                        }
+                        .buttonStyle(ConduitGhostPillButtonStyle())
+
+                        if appState.sharedFileSaveDirectoryURL != nil {
+                            Button("恢复默认") {
+                                appState.resetSharedFileSaveDirectory()
+                            }
+                            .buttonStyle(ConduitGhostPillButtonStyle())
+                        }
+                    }
                 }
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
+            )
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RelayMacTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(RelayMacTheme.border, lineWidth: 1)
-        )
     }
 
-    private var receiveDirectoryNote: String {
-        if appState.sharedFileSaveDirectoryURL == nil {
-            return "当前使用默认目录。收到的文件会保存在这里。"
+    private func loadDroppedURL(from provider: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                if let data = item as? Data,
+                   let url = URL(dataRepresentation: data, relativeTo: nil) {
+                    continuation.resume(returning: url)
+                } else if let url = item as? URL {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
         }
-        return "当前使用自定义目录。收到的文件会保存在这里。"
     }
 }
 

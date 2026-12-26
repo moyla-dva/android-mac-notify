@@ -44,6 +44,7 @@ final class AppOutboundFileCommandController {
     }
 
     private static func chooseFilesWithPanel() -> [URL]? {
+        NSApplication.shared.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false

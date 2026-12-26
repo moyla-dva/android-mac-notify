@@ -10,7 +10,6 @@ extension AppState {
                 [AndroidMacNotifyMac] local server ready
                 host=\(snapshot.endpoint.host)
                 port=\(snapshot.endpoint.port)
-                pairingToken=\(snapshot.pairingToken)
                 macDeviceId=\(snapshot.macDeviceId)
                 """
             )
@@ -100,8 +99,8 @@ extension AppState {
         case let .notificationAccepted(summary):
             handleNotificationAccepted(summary)
 
-        case .sharedText:
-            break
+        case let .sharedText(deviceId, text, sharedAt):
+            handleSharedText(deviceId: deviceId, text: text, sharedAt: sharedAt)
 
         case let .sharedFileTransferUpdated(status):
             handleSharedFileTransferUpdated(status)
@@ -127,14 +126,30 @@ extension AppState {
                 now: nowMillis()
             )
         )
-        updateStatusCardIfNeeded(from: summary)
+        if let autoCopyMessage = verificationClipboardCoordinator.autoCopyIfNeeded(
+            code: summary.verificationCode,
+            enabled: autoCopyVerificationCodes
+        ) {
+            actionFeedbackMessage = autoCopyMessage
+        }
         markPairedDeviceActivity()
-        print("[AndroidMacNotifyMac] notification accepted: \(summary.appName) \(summary.title)")
+        print("[AndroidMacNotifyMac] notification accepted: \(summary.appName) (\(summary.eventId))")
         writeDiagnosticState()
         Task {
             await NotificationPresenter.present(summary: summary)
         }
         publishActionPromptIfNeeded(for: summary)
+    }
+
+    private func handleSharedText(deviceId: String, text: String, sharedAt: Int64) {
+        guard let summary = SharedTextEventFactory.summary(
+            deviceId: deviceId,
+            text: text,
+            sharedAt: sharedAt
+        ) else {
+            return
+        }
+        handleNotificationAccepted(summary)
     }
 
     private func handleSharedFileTransferUpdated(_ status: SharedFileReceiveStatus) {

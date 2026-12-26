@@ -53,7 +53,7 @@ struct LocalShareHandler: Sendable {
                 statusCode: 202,
                 reasonPhrase: "Accepted"
             ),
-            shouldPersist: false,
+            shouldPersist: true,
             event: .sharedText(deviceId: payload.deviceId, text: payload.text, sharedAt: payload.sharedAt)
         )
     }

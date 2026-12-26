@@ -36,13 +36,33 @@ struct OutboundFileStore: Sendable {
         }
     }
 
+    var stagingDirectory: URL {
+        stagingDirectoryURL
+    }
+
+    mutating func register(records: [OutboundFileRecord]) {
+        for record in records {
+            recordsById[record.id] = record
+        }
+    }
+
     mutating func enqueue(fileURLs: [URL], now: Int64) -> [OutboundFileRecord] {
+        let records = Self.stageFiles(fileURLs: fileURLs, stagingDirectoryURL: stagingDirectoryURL, now: now)
+        register(records: records)
+        return records
+    }
+
+    static func stageFiles(
+        fileURLs: [URL],
+        stagingDirectoryURL: URL,
+        now: Int64
+    ) -> [OutboundFileRecord] {
         let fileManager = FileManager.default
         guard (try? fileManager.createDirectory(at: stagingDirectoryURL, withIntermediateDirectories: true)) != nil else {
             return []
         }
 
-        let records = fileURLs.compactMap { url -> OutboundFileRecord? in
+        return fileURLs.compactMap { url -> OutboundFileRecord? in
             let standardizedURL = url.standardizedFileURL
             var isDirectory: ObjCBool = false
             guard fileManager.fileExists(atPath: standardizedURL.path, isDirectory: &isDirectory),
@@ -53,7 +73,8 @@ struct OutboundFileStore: Sendable {
 
             let id = "out_\(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased())"
             let fileName = standardizedURL.lastPathComponent
-            let stagedURL = stagingURL(recordId: id, fileName: fileName)
+            let stagedFileName = "\(id)-\(fileName.ifBlank("file"))"
+            let stagedURL = stagingDirectoryURL.appendingPathComponent(stagedFileName, isDirectory: false)
 
             do {
                 try fileManager.copyItem(at: standardizedURL, to: stagedURL)
@@ -64,7 +85,7 @@ struct OutboundFileStore: Sendable {
 
             let attributes = try? fileManager.attributesOfItem(atPath: stagedURL.path)
             let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
-            let record = OutboundFileRecord(
+            return OutboundFileRecord(
                 id: id,
                 fileName: fileName,
                 path: stagedURL.path,
@@ -72,13 +93,7 @@ struct OutboundFileStore: Sendable {
                 mimeType: nil,
                 createdAt: now
             )
-            return record
         }
-
-        for record in records {
-            recordsById[record.id] = record
-        }
-        return records
     }
 
     func record(withId id: String) -> OutboundFileRecord? {

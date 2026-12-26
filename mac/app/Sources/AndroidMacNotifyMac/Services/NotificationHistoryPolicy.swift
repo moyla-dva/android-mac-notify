@@ -54,11 +54,10 @@ enum NotificationHistoryPolicy {
         guard !summary.actionCandidates.contains(where: { $0.kind == .copyVerificationCode }) else {
             return false
         }
-        if summary.ruleDecision.reasonCodes.contains("low_value_history_only") {
+        if summary.isSharedFileReceipt || summary.appPackage == SharedTextEventFactory.sourceAppPackage {
             return true
         }
-        return !isTransientAppIdentifier(summary.appPackage)
-            && !isTransientAppIdentifier(summary.appName)
+        return summary.actionCandidates.contains(where: { $0.kind == .openLink })
     }
 
     static func storedSummaries(from summaries: [LocalNotificationSummary], now: Int64) -> [LocalNotificationSummary] {
@@ -96,7 +95,8 @@ enum NotificationHistoryPolicy {
     static func shouldExpose(action: ActionCandidate, for summary: LocalNotificationSummary) -> Bool {
         switch action.kind {
         case .copyText:
-            return isTransientAppIdentifier(summary.appPackage)
+            return summary.appPackage == SharedTextEventFactory.sourceAppPackage
+                || isTransientAppIdentifier(summary.appPackage)
                 || isTransientAppIdentifier(summary.appName)
         case .showNotification, .copyVerificationCode, .openLink, .openFile, .revealFile, .copyFilePath, .recordHistory:
             return true

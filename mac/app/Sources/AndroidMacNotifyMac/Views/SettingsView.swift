@@ -18,9 +18,9 @@ struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsHeader()
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.horizontal, RelayMacTheme.space4)
+                .padding(.top, RelayMacTheme.space4)
+                .padding(.bottom, RelayMacTheme.space3)
 
             Divider()
                 .overlay(RelayMacTheme.border)
@@ -36,8 +36,8 @@ struct SettingsView: View {
                         onCopyPairingMaterials: copyPairingMaterials,
                         onServiceControl: performServiceControl
                     )
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 18)
+                    .padding(.horizontal, RelayMacTheme.space4)
+                    .padding(.bottom, RelayMacTheme.space4)
                 }
                 .frame(maxWidth: 780, alignment: .topLeading)
             }
@@ -89,7 +89,7 @@ private struct SettingsHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("稳定偏好")
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(RelayMacTheme.primaryText)
 
             Spacer()
@@ -111,6 +111,47 @@ private struct SettingsOverviewContent: View {
             SettingsGroupHeader(
                 title: "历史与隐私"
             )
+
+            SettingsSpecRow(
+                symbol: .text("⌘"),
+                tone: .code,
+                title: "验证码自动复制",
+                source: "收到高置信度验证码时自动写入剪贴板，60 秒后若未变动则自动清理。",
+                trailingText: appState.autoCopyVerificationCodes ? "已开启" : "已关闭",
+                tagText: nil,
+                tagTone: .muted
+            )
+
+            SettingsActionRow(topPadding: 10, bottomPadding: 16) {
+                Button(appState.autoCopyVerificationCodes ? "关闭自动复制" : "开启自动复制") {
+                    appState.setAutoCopyVerificationCodes(!appState.autoCopyVerificationCodes)
+                }
+                .buttonStyle(AnyButtonStyle(SettingsQuietButtonStyle(tone: .ghost)))
+            }
+
+            SettingsSpecRow(
+                symbol: .system("power"),
+                tone: .link,
+                title: "登录时自动启动",
+                source: "重启或登录 macOS 后自动在菜单栏运行接力服务。",
+                trailingText: launchAtLoginStatusText,
+                tagText: nil,
+                tagTone: .muted
+            )
+
+            SettingsActionRow(topPadding: 10, bottomPadding: 16) {
+                if appState.launchAtLoginStatus == .requiresApproval {
+                    Button("前往系统设置批准") {
+                        appState.openLaunchAtLoginSettings()
+                    }
+                    .buttonStyle(AnyButtonStyle(SettingsQuietButtonStyle(tone: .ghost)))
+                } else {
+                    Button(appState.launchAtLoginEnabled ? "关闭自动启动" : "开启自动启动") {
+                        appState.setLaunchAtLoginEnabled(!appState.launchAtLoginEnabled)
+                    }
+                    .buttonStyle(AnyButtonStyle(SettingsQuietButtonStyle(tone: .ghost)))
+                }
+            }
 
             SettingsSpecRow(
                 symbol: .text("•"),
@@ -189,6 +230,17 @@ private struct SettingsOverviewContent: View {
         .animation(.easeInOut(duration: 0.16), value: isEditingServiceEndpoint)
     }
 
+    private var launchAtLoginStatusText: String {
+        switch appState.launchAtLoginStatus {
+        case .enabled:
+            return "已开启"
+        case .requiresApproval:
+            return "待批准"
+        case .disabled:
+            return "已关闭"
+        }
+    }
+
     private var configuredReceiverSummary: String {
         "\(appState.currentHost):\(appState.currentPort)"
     }
@@ -210,19 +262,19 @@ private struct SettingsGroupHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(RelayMacTheme.primaryText)
 
             Spacer()
 
             if let meta, !meta.isEmpty {
                 Text(meta)
-                    .font(.system(size: 9.5, design: .monospaced))
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(RelayMacTheme.mutedText)
             }
         }
-        .padding(.top, 14)
-        .padding(.bottom, 8)
+        .padding(.top, RelayMacTheme.space4)
+        .padding(.bottom, RelayMacTheme.space2)
     }
 }
 
@@ -260,38 +312,39 @@ private struct SettingsSpecRow: View {
                 border: typeBorder
             )
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: RelayMacTheme.space1) {
                 Text(title)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(RelayMacTheme.primaryText)
 
                 Text(source)
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(RelayMacTheme.secondaryText)
-                    .lineSpacing(1.6)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: RelayMacTheme.space1) {
                 if let trailingText, !trailingText.isEmpty {
                     Text(trailingText)
-                        .font(.system(size: 8.5, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(RelayMacTheme.secondaryText)
                 }
 
                 if let tagText, !tagText.isEmpty {
                     Text(tagText)
-                        .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundStyle(tagForeground)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
                         .background(tagBackground, in: Capsule())
                 }
             }
-            .frame(minWidth: 98, alignment: .trailing)
+            .frame(minWidth: 104, alignment: .trailing)
         }
-        .padding(.vertical, 11)
+        .padding(.vertical, RelayMacTheme.space3)
         .overlay(alignment: .bottom) {
             Divider()
                 .overlay(RelayMacTheme.border)
@@ -436,36 +489,62 @@ private struct SettingsQuietButtonStyle: ButtonStyle {
     let tone: Tone
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 9, weight: .medium, design: .monospaced))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .foregroundStyle(foregroundColor.opacity(configuration.isPressed ? 0.86 : 1))
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(borderColor, lineWidth: 1)
-            )
+        HoverableSettingsButton(configuration: configuration, tone: tone)
     }
 
-    private var foregroundColor: Color {
-        switch tone {
-        case .ghost:
-            return RelayMacTheme.primaryText
-        case .subtleDanger:
-            return RelayMacTheme.danger
+    private struct HoverableSettingsButton: View {
+        let configuration: Configuration
+        let tone: Tone
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .padding(.horizontal, RelayMacTheme.space3)
+                .padding(.vertical, 6)
+                .foregroundStyle(foregroundColor)
+                .background(
+                    RoundedRectangle(cornerRadius: RelayMacTheme.radiusSM)
+                        .fill(backgroundColor)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: RelayMacTheme.radiusSM)
+                        .stroke(borderColor, lineWidth: 1)
+                )
+                .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+                .animation(.easeOut(duration: 0.12), value: isHovered)
+                .onHover { isHovered = $0 }
         }
-    }
 
-    private var borderColor: Color {
-        switch tone {
-        case .ghost:
-            return RelayMacTheme.borderStrong
-        case .subtleDanger:
-            return RelayMacTheme.danger.opacity(0.18)
+        private var foregroundColor: Color {
+            switch tone {
+            case .ghost:
+                return RelayMacTheme.primaryText
+            case .subtleDanger:
+                return RelayMacTheme.danger
+            }
+        }
+
+        private var backgroundColor: Color {
+            guard isHovered || configuration.isPressed else {
+                return Color.clear
+            }
+            switch tone {
+            case .ghost:
+                return RelayMacTheme.hoverFill
+            case .subtleDanger:
+                return RelayMacTheme.dangerMuted
+            }
+        }
+
+        private var borderColor: Color {
+            switch tone {
+            case .ghost:
+                return isHovered ? RelayMacTheme.borderStrong : RelayMacTheme.border
+            case .subtleDanger:
+                return RelayMacTheme.danger.opacity(isHovered ? 0.45 : 0.25)
+            }
         }
     }
 }

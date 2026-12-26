@@ -20,7 +20,7 @@ struct AppDiagnosticStateWriterTests {
         let data = try Data(contentsOf: diagnosticsURL)
         let payload = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        #expect(payload["connectionState"] as? String == "接力可用 OCE-AN10")
+        #expect(payload["connectionState"] as? String == "已连接 OCE-AN10")
         #expect(payload["host"] as? String == "192.168.1.2")
         #expect(payload["pairingTokenPresent"] as? Bool == true)
         #expect(payload["notificationsReceived"] as? Int == 1)
@@ -50,9 +50,7 @@ struct AppDiagnosticStateWriterTests {
             macDeviceId: nil,
             macDisplayName: snapshot.macDisplayName,
             pairedDeviceName: nil,
-            statusCard: nil,
             sharedFileReceiveStatus: nil,
-            recentStatusCards: [],
             pendingPairingRequests: [],
             notificationsReceived: 0,
             actionFeedbackMessage: nil,
@@ -107,17 +105,6 @@ struct AppDiagnosticStateWriterTests {
             macDeviceId: "mac-1",
             macDisplayName: "MacBook",
             pairedDeviceName: "OCE-AN10",
-            statusCard: StatusCardState(
-                id: "card-1",
-                category: .delivery,
-                sourceEventId: "event-1",
-                appName: "Delivery",
-                title: "外卖",
-                detail: "配送中",
-                stage: .inProgress,
-                etaText: "10 分钟",
-                updatedAt: 120
-            ),
             sharedFileReceiveStatus: SharedFileReceiveStatus(
                 transferId: "transfer-1",
                 batchId: "batch-1",
@@ -132,7 +119,6 @@ struct AppDiagnosticStateWriterTests {
                 message: "receiving",
                 updatedAt: 130
             ),
-            recentStatusCards: [],
             pendingPairingRequests: [
                 PairingApprovalRequest(
                     requestId: "request-1",

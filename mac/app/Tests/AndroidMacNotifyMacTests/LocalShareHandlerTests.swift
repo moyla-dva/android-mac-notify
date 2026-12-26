@@ -4,7 +4,7 @@ import Testing
 
 struct LocalShareHandlerTests {
     @Test
-    func testTextShareUpdatesLastSeenAndEmitsSharedTextWithoutPersistence() throws {
+    func testTextShareUpdatesLastSeenAndEmitsSharedTextWithPersistence() throws {
         let handler = LocalShareHandler()
         var registry = shareRegistry()
 
@@ -19,7 +19,7 @@ struct LocalShareHandlerTests {
 
         #expect(response.accepted)
         #expect(response.shareId == "share-text")
-        #expect(!result.shouldPersist)
+        #expect(result.shouldPersist)
         #expect(registry.device(withId: "android-test")?.lastSeenAt == 500)
         #expect(result.event?.sharedTextValue == "hello")
     }

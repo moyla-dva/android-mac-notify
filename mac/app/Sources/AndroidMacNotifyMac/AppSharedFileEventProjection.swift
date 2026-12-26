@@ -37,7 +37,7 @@ enum AppSharedFileEventProjector {
         var nextRecentNotifications = recentNotifications
         nextRecentNotifications.removeAll { $0.eventId == summary.eventId }
         nextRecentNotifications.insert(summary, at: 0)
-        nextRecentNotifications = NotificationHistoryPolicy.visibleSummaries(
+        nextRecentNotifications = NotificationHistoryPolicy.storedSummaries(
             from: nextRecentNotifications,
             now: now
         )

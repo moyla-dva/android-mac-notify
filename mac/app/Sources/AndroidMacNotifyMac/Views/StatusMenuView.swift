@@ -1,222 +1,677 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct StatusMenuView: View {
     @ObservedObject var appState: AppState
     let onShowMainWindow: () -> Void
-    let onShowSettings: () -> Void
+    let onQuit: () -> Void
+
+    @State private var isDropTargeted = false
+    @State private var isDropCardHovered = false
+    @State private var isShowingInlinePrefs = false
+    @State private var isConfirmingReset = false
 
     init(
         appState: AppState,
         onShowMainWindow: @escaping () -> Void = { MainWindowPresenter.show() },
-        onShowSettings: @escaping () -> Void = {}
+        onQuit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }
     ) {
         self.appState = appState
         self.onShowMainWindow = onShowMainWindow
-        self.onShowSettings = onShowSettings
+        self.onQuit = onQuit
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MenuHeader(appState: appState)
-                .padding(.horizontal, 16)
-                .padding(.top, 18)
-                .padding(.bottom, 12)
-
-            DottedDivider()
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
-
-            ScrollView {
-                menuContent
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-            }
-
-            DottedDivider()
-                .padding(.horizontal, 16)
-
-            footer
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-        }
-        .frame(width: 348, height: 452)
-        .background(RelayMacTheme.window)
-        .foregroundStyle(RelayMacTheme.primaryText)
-        .tint(RelayMacTheme.accent)
-        .preferredColorScheme(.dark)
-    }
-
-    @ViewBuilder
-    private var menuContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let actionFeedbackMessage = appState.actionFeedbackMessage {
-                Label(
-                    actionFeedbackMessage,
-                    systemImage: appState.actionFeedbackIsFailure ? "exclamationmark.triangle" : "checkmark.circle"
-                )
-                .font(.callout)
-                .foregroundStyle(appState.actionFeedbackIsFailure ? RelayMacTheme.warning : RelayMacTheme.secondaryText)
-            }
+            trayHeader
 
             if let lastError = appState.lastError {
-                Label(lastError, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .foregroundStyle(RelayMacTheme.danger)
-            }
-
-            if isMenuQuiet {
-                MenuQuietStateRow()
-            }
-
-            if appState.statusCard != nil {
-                MenuSection(title: "状态卡片", systemImage: "timer") {
-                    StatusInlineCardView(appState: appState)
-                }
+                errorBanner(lastError)
             }
 
             if !appState.pendingPairingRequests.isEmpty {
-                MenuSection(title: "配对请求", systemImage: "person.crop.circle.badge.questionmark") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(appState.pendingPairingRequests.prefix(3), id: \.requestId) { request in
-                            MenuPairingRow(request: request, appState: appState)
-                        }
-                    }
+                ForEach(appState.pendingPairingRequests.prefix(2), id: \.requestId) { request in
+                    pairingRow(request)
                 }
             }
 
-            if hasFileExchangeContent {
-                MenuSection(title: "文件交接", systemImage: "arrow.left.arrow.right") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        SharedFileReceiveInlineCardView(appState: appState)
+            sendHeroSection
 
-                        if appState.sharedFileReceiveStatus != nil && !appState.pendingOutboundFiles.isEmpty {
-                            DottedDivider()
-                        }
-
-                        ForEach(Array(appState.pendingOutboundFiles.prefix(2).enumerated()), id: \.element.id) { index, file in
-                            MenuOutboundFileRow(file: file)
-                            if index < min(appState.pendingOutboundFiles.count, 2) - 1 {
-                                DottedDivider()
-                            }
-                        }
-                    }
-                }
+            if !recentItems.isEmpty {
+                recentSection
             }
 
-            if !appState.actionInboxNotifications.isEmpty {
-                MenuSection(title: "待处理动作", systemImage: "bolt.horizontal.circle") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(appState.actionInboxNotifications.prefix(3)), id: \.eventId) { summary in
-                            MenuNotificationRow(summary: summary, appState: appState)
-                            if summary.eventId != appState.actionInboxNotifications.prefix(3).last?.eventId {
-                                DottedDivider()
-                            }
-                        }
+            if isShowingInlinePrefs {
+                inlinePreferencesSection
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
 
-                        let remainingCount = appState.actionInboxNotifications.count - 3
-                        if remainingCount > 0 {
-                            DottedDivider()
-                            Button {
-                                onShowMainWindow()
-                            } label: {
-                                HStack {
-                                    Text("还有 \(remainingCount) 条待处理")
-                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                    Image(systemName: "arrow.right")
-                                        .font(.system(size: 9.5, weight: .bold))
-                                }
-                                .foregroundStyle(RelayMacTheme.accent)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 8)
-                            }
-                            .buttonStyle(.plain)
-                            .help("打开接力记录查看全部待处理动作")
+            trayFooter
+        }
+        .frame(width: 320)
+        .background(
+            VisualEffectView(material: .popover, blendingMode: .behindWindow, state: .active)
+                .overlay(Color.black.opacity(0.32))
+        )
+        .foregroundStyle(RelayMacTheme.primaryText)
+        .tint(RelayMacTheme.accent)
+        .preferredColorScheme(.dark)
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(RelayMacTheme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    .background(RelayMacTheme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        Label("松手发给 \(appState.pairedDeviceName ?? "手机")", systemImage: "arrow.up.doc")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.black.opacity(0.75), in: Capsule())
+                    }
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onDrop(of: [UTType.fileURL], isTargeted: $isDropTargeted) { providers in
+            handleDroppedProviders(providers)
+        }
+        .animation(.easeOut(duration: 0.16), value: isShowingInlinePrefs)
+        .confirmationDialog("忘记已配对的设备？", isPresented: $isConfirmingReset) {
+            Button("忘记设备", role: .destructive) {
+                appState.resetPairing()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("清除配对关系后，需要重新在手机端发起连接确认。")
+        }
+    }
+
+    // MARK: - Top Connection Row (No raw IP clutter)
+
+    private var trayHeader: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(statusDotColor)
+                .frame(width: 7, height: 7)
+                .shadow(color: isConnected ? RelayMacTheme.accent.opacity(0.45) : .clear, radius: 4)
+
+            Text(appState.pairedDeviceName ?? "等待手机连接")
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+
+            Text(compactStatusLabel)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(isConnected ? RelayMacTheme.accent : RelayMacTheme.mutedText)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: Binding(
+                get: { isRelayActive },
+                set: { enabled in
+                    if enabled {
+                        if case .running = appState.serverStatus {
+                            appState.resumeReceiver()
+                        } else {
+                            appState.startLocalServer()
                         }
+                    } else {
+                        appState.pauseReceiver()
                     }
                 }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+    }
+
+    // MARK: - Breathable Drop-To-Send Hero Card
+
+    private var sendHeroSection: some View {
+        VStack(spacing: 8) {
+            Button {
+                appState.chooseOutboundFilesForAndroid()
+            } label: {
+                VStack(spacing: 5) {
+                    Image(systemName: "arrow.up.circle")
+                        .font(.system(size: 19, weight: .regular))
+                        .foregroundStyle(isDropCardHovered ? .white : RelayMacTheme.primaryText.opacity(0.88))
+
+                    Text("发送文件到 \(appState.pairedDeviceName ?? "手机")")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+
+                    Text("拖入文件至此，或点击选择")
+                        .font(.system(size: 11))
+                        .foregroundStyle(RelayMacTheme.mutedText)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.white.opacity(isDropCardHovered ? 0.08 : 0.045))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            Color.white.opacity(isDropCardHovered ? 0.24 : 0.13),
+                            style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+                        )
+                )
+            }
+            .buttonStyle(ConduitTactileButtonStyle())
+            .onHover { isDropCardHovered = $0 }
+
+            Button {
+                appState.sendClipboardTextToAndroid()
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                    Text("发送剪贴板文本/链接到 \(appState.pairedDeviceName ?? "手机")")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(RelayMacTheme.primaryText)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(RelayMacTheme.mutedText)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(Color.white.opacity(0.10), lineWidth: 1)
+                )
+            }
+            .buttonStyle(ConduitTactileButtonStyle())
+
+            if let receiveStatus = appState.sharedFileReceiveStatus {
+                activeReceivePill(receiveStatus)
+            }
+
+            if !appState.pendingOutboundFiles.isEmpty {
+                outboundQueuePill
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 14)
+    }
+
+    private func activeReceivePill(_ status: SharedFileReceiveStatus) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(status.fileName)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+                Text(status.stage == .receiving ? "接收中" : "失败")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(status.stage == .receiving ? RelayMacTheme.accent : RelayMacTheme.danger)
+            }
+            if status.stage == .receiving {
+                ProgressView(value: status.totalBytes > 0 ? status.progress : 0.0)
+                    .tint(.white)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 1)
+        )
+    }
+
+    private var outboundQueuePill: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(RelayMacTheme.accent)
+                .frame(width: 6, height: 6)
+
+            let count = appState.pendingOutboundFiles.count
+            let firstName = appState.pendingOutboundFiles.first?.fileName ?? ""
+            Text(count == 1 ? firstName : "\(count) 个文件")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Spacer(minLength: 6)
+
+            Text("等待手机接收")
+                .font(.system(size: 11))
+                .foregroundStyle(RelayMacTheme.accent)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RelayMacTheme.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(RelayMacTheme.accent.opacity(0.22), lineWidth: 1)
+        )
+    }
+
+    // MARK: - Recent Relay List (Only when actionable items exist)
+
+    private var recentItems: [LocalNotificationSummary] {
+        var seen: Set<String> = []
+        var merged: [LocalNotificationSummary] = []
+        for item in appState.actionInboxNotifications + appState.recentNotifications {
+            guard isSupportedRelayItem(item) else {
+                continue
+            }
+            if seen.insert(item.eventId).inserted {
+                merged.append(item)
+            }
+            if merged.count >= 3 {
+                break
+            }
+        }
+        return merged
+    }
+
+    private func isSupportedRelayItem(_ summary: LocalNotificationSummary) -> Bool {
+        summary.verificationCode != nil
+            || summary.isSharedFileReceipt
+            || summary.appPackage == SharedTextEventFactory.sourceAppPackage
+            || summary.visibleActionCandidates.contains(where: { $0.kind == .openLink })
+    }
+
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            hairline
+
+            Text("最近")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(RelayMacTheme.mutedText)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
+
+            ForEach(recentItems, id: \.eventId) { summary in
+                trayRecentRow(summary)
             }
         }
     }
 
-    private var footer: some View {
-        HStack {
-            Button {
-                appState.toggleReceiverPause()
-            } label: {
-                Text(appState.isReceiverPaused ? "RESUME RELAY" : "PAUSE RELAY")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(RelayMacTheme.mutedText)
+    private func trayRecentRow(_ summary: LocalNotificationSummary) -> some View {
+        let primaryAction = appState.visibleActionCandidates(for: summary, hidingCompletedActions: false).first
+        let filePath = summary.visibleActionCandidates.first(where: { $0.fileValue != nil })?.fileValue?.path
+
+        return HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(0.07))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
+                Text(rowGlyph(for: summary))
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
+            .frame(width: 28, height: 28)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(rowTitle(for: summary))
+                    .font(.system(size: 12.5, weight: .medium, design: summary.verificationCode != nil ? .monospaced : .default))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                Text("\(rowSource(for: summary)) · \(summary.receivedRelativeText)")
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(RelayMacTheme.mutedText)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 6)
+
+            if let primaryAction {
+                Button(shortActionTitle(for: primaryAction)) {
+                    appState.execute(action: primaryAction, from: summary)
+                }
+                .buttonStyle(ConduitGhostPillButtonStyle())
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .overlay(alignment: .top) {
+            hairline
+        }
+        .conditionalFileDrag(
+            fileURL: filePath.flatMap { path in
+                FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
+            }
+        )
+    }
+
+    // MARK: - Inline Collapsible Preferences (Technical details tucked here)
+
+    private var inlinePreferencesSection: some View {
+        VStack(spacing: 0) {
+            hairline
+
+            HStack {
+                Text("验证码自动复制（60 秒清理）")
+                    .font(.system(size: 12))
+                    .foregroundStyle(RelayMacTheme.secondaryText)
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { appState.autoCopyVerificationCodes },
+                    set: { appState.setAutoCopyVerificationCodes($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+
+            hairline
+
+            HStack {
+                Text("登录时自动启动")
+                    .font(.system(size: 12))
+                    .foregroundStyle(RelayMacTheme.secondaryText)
+                Spacer()
+                if appState.launchAtLoginStatus == .requiresApproval {
+                    Button("前往批准") {
+                        appState.openLaunchAtLoginSettings()
+                    }
+                    .buttonStyle(ConduitGhostPillButtonStyle())
+                } else {
+                    Toggle("", isOn: Binding(
+                        get: { appState.launchAtLoginEnabled },
+                        set: { appState.setLaunchAtLoginEnabled($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+
+            hairline
+
+            HStack(spacing: 6) {
+                Text("保存目录")
+                    .font(.system(size: 12))
+                    .foregroundStyle(RelayMacTheme.secondaryText)
+                Spacer()
+                Button("\(saveDirectoryFolderName) ↗") {
+                    appState.revealSharedFileSaveDirectory()
+                }
+                .buttonStyle(ConduitGhostPillButtonStyle())
+                .help("在 Finder 中打开：\(appState.effectiveSharedFileSaveDirectoryURL.path)")
+
+                Button("更改") {
+                    appState.chooseSharedFileSaveDirectory()
+                }
+                .buttonStyle(ConduitGhostPillButtonStyle())
+                .help("更换文件保存位置")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 7)
+
+            hairline
+
+            HStack {
+                Text("局域网地址")
+                    .font(.system(size: 12))
+                    .foregroundStyle(RelayMacTheme.secondaryText)
+                Spacer()
+                Text("\(appState.currentHost):\(appState.currentPort)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(RelayMacTheme.mutedText)
+                    .textSelection(.enabled)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+
+            hairline
+
+            HStack {
+                Button("忘记此设备") {
+                    isConfirmingReset = true
+                }
+                .buttonStyle(RelayFooterButtonStyle(foreground: RelayMacTheme.danger))
+                .font(.system(size: 11.5))
+
+                Spacer()
+
+                Button("更多记录 ↗", action: onShowMainWindow)
+                    .buttonStyle(RelayFooterButtonStyle(foreground: RelayMacTheme.primaryText))
+                    .font(.system(size: 11.5))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        }
+        .background(Color.black.opacity(0.22))
+    }
+
+    // MARK: - Subtle Footer
+
+    private var trayFooter: some View {
+        HStack {
+            Button(isShowingInlinePrefs ? "收起设置" : "设置") {
+                isShowingInlinePrefs.toggle()
+            }
+            .buttonStyle(RelayFooterButtonStyle(foreground: RelayMacTheme.secondaryText))
+            .font(.system(size: 11.5))
 
             Spacer()
 
+            Button("退出", action: onQuit)
+                .buttonStyle(RelayFooterButtonStyle(foreground: RelayMacTheme.mutedText))
+                .font(.system(size: 11.5))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color.black.opacity(0.18))
+        .overlay(alignment: .top) {
+            hairline
+        }
+    }
+
+    // MARK: - Conditional Operational Rows
+
+    private func errorBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 11))
+                .foregroundStyle(RelayMacTheme.danger)
+            Text(message)
+                .font(.system(size: 11.5))
+                .foregroundStyle(RelayMacTheme.danger)
+                .lineLimit(2)
+            Spacer(minLength: 4)
             Button {
-                onShowMainWindow()
+                appState.lastError = nil
             } label: {
-                Text("OPEN LEDGER ↗")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(RelayMacTheme.accent)
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(RelayMacTheme.danger.opacity(0.85))
             }
             .buttonStyle(.plain)
+            .help("关闭错误提示")
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(RelayMacTheme.dangerMuted)
     }
 
-    private var hasFileExchangeContent: Bool {
-        appState.sharedFileReceiveStatus != nil ||
-            !appState.pendingOutboundFiles.isEmpty
-    }
+    private func pairingRow(_ request: PairingApprovalRequest) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("配对请求 · \(request.device.displayName)")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Text("待确认")
+                    .font(.system(size: 11))
+                    .foregroundStyle(RelayMacTheme.warning)
+            }
+            HStack(spacing: 8) {
+                Button("允许连接") {
+                    appState.approvePairingRequest(request)
+                }
+                .buttonStyle(ConduitPrimaryPillButtonStyle())
 
-    private var isMenuQuiet: Bool {
-        appState.actionFeedbackMessage == nil &&
-            appState.lastError == nil &&
-            appState.statusCard == nil &&
-            appState.actionInboxNotifications.isEmpty &&
-            !hasFileExchangeContent &&
-            appState.pendingPairingRequests.isEmpty
-    }
-}
-
-private struct MenuQuietStateRow: View {
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "checkmark.circle")
-                .foregroundStyle(RelayMacTheme.accent)
-                .frame(width: 18, height: 18)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("暂时没有需要你处理的动作")
-                    .font(.callout.weight(.semibold))
-                Text("低优先级事件会进入历史；新的接力事件会在这里提醒你。")
-                    .font(.caption)
-                    .foregroundStyle(RelayMacTheme.secondaryText)
+                Button("拒绝") {
+                    appState.rejectPairingRequest(request)
+                }
+                .buttonStyle(ConduitGhostPillButtonStyle())
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RelayMacTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(RelayMacTheme.border, lineWidth: 1)
-        )
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.05))
     }
-}
 
-private struct DottedDivider: View {
-    var body: some View {
-        Line()
-            .stroke(style: StrokeStyle(lineWidth: 1, dash: [2]))
-            .foregroundStyle(RelayMacTheme.borderStrong)
+    // MARK: - Helpers
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.07))
             .frame(height: 1)
-            .opacity(0.6)
     }
-}
 
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: 0))
-        path.addLine(to: CGPoint(x: rect.width, y: 0))
-        return path
+    private var isRelayActive: Bool {
+        if case .running = appState.serverStatus {
+            return !appState.isReceiverPaused
+        }
+        return false
+    }
+
+    private var isConnected: Bool {
+        if case .connected = appState.connectionState {
+            return true
+        }
+        return false
+    }
+
+    private var statusDotColor: Color {
+        if appState.isReceiverPaused {
+            return Color.white.opacity(0.32)
+        }
+        switch appState.connectionState {
+        case .connected:
+            return RelayMacTheme.accent
+        case .waitingForPair, .disconnectedRetrying, .deviceRelayPaused:
+            return RelayMacTheme.warning
+        default:
+            return Color.white.opacity(0.32)
+        }
+    }
+
+    private var compactStatusLabel: String {
+        if appState.isReceiverPaused {
+            return "已暂停"
+        }
+        switch appState.connectionState {
+        case .connected:
+            return "已连接"
+        case .waitingForPair:
+            return "等待配对"
+        case .deviceRelayPaused:
+            return "手机暂停"
+        case .disconnectedRetrying:
+            return "重连中"
+        case .authFailed:
+            return "需重配"
+        default:
+            return "未连接"
+        }
+    }
+
+    private var saveDirectoryFolderName: String {
+        let name = appState.effectiveSharedFileSaveDirectoryURL.lastPathComponent
+        return name.isEmpty ? "Downloads" : name
+    }
+
+    private func rowGlyph(for summary: LocalNotificationSummary) -> String {
+        if summary.verificationCode != nil { return "#" }
+        if summary.isSharedFileReceipt { return "↓" }
+        if summary.visibleActionCandidates.contains(where: { $0.kind == .openLink }) { return "↗" }
+        return "T"
+    }
+
+    private func rowTitle(for summary: LocalNotificationSummary) -> String {
+        if let code = summary.verificationCode {
+            return VerificationCodeFormatter.groupedDisplay(code)
+        }
+        return summary.title.isEmpty ? summary.primaryPreview : summary.title
+    }
+
+    private func rowSource(for summary: LocalNotificationSummary) -> String {
+        summary.verificationSenderLabel ?? summary.displayAppName
+    }
+
+    private func shortActionTitle(for action: ActionCandidate) -> String {
+        switch action.kind {
+        case .copyVerificationCode, .copyText, .copyFilePath:
+            return "复制"
+        case .openLink, .openFile:
+            return "打开"
+        case .revealFile:
+            return "定位"
+        case .showNotification, .recordHistory:
+            return action.title
+        }
+    }
+
+    private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else {
+            return false
+        }
+
+        Task {
+            var collectedURLs: [URL] = []
+            for provider in fileProviders {
+                if let url = await loadFileURL(from: provider) {
+                    collectedURLs.append(url)
+                }
+            }
+            if !collectedURLs.isEmpty {
+                await MainActor.run {
+                    appState.enqueueOutboundFiles(collectedURLs)
+                }
+            }
+        }
+        return true
+    }
+
+    private func loadFileURL(from provider: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                if let data = item as? Data,
+                   let url = URL(dataRepresentation: data, relativeTo: nil) {
+                    continuation.resume(returning: url)
+                } else if let url = item as? URL {
+                    continuation.resume(returning: url)
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -17,22 +18,25 @@ final class AppState: ObservableObject {
     @Published private(set) var recentNotifications: [LocalNotificationSummary] = []
     @Published private(set) var transientNotifications: [LocalNotificationSummary] = []
     @Published private(set) var pendingPairingRequests: [PairingApprovalRequest] = []
-    @Published private(set) var statusCard: StatusCardState?
     @Published private(set) var sharedFileReceiveStatus: SharedFileReceiveStatus?
     @Published private(set) var pendingOutboundFiles: [OutboundFileRecord] = []
     @Published var actionFeedbackMessage: String?
     @Published var lastActionResult: ActionResult?
     @Published var actionResultsById: [String: ActionResult] = [:]
     @Published private(set) var isReceiverPaused: Bool = false
+    @Published private(set) var autoCopyVerificationCodes: Bool = true
+    @Published private(set) var launchAtLoginEnabled: Bool = false
+    @Published private(set) var launchAtLoginStatus: LaunchAtLoginStatus = .disabled
     @Published private(set) var sharedFileSaveDirectoryPath: String?
     @Published var lastError: String?
 
     let actionPromptSubject = PassthroughSubject<LocalNotificationSummary, Never>()
     let actionCompletedSubject = PassthroughSubject<ActionResult, Never>()
     let commandCompletedSubject = PassthroughSubject<AppCommandResult, Never>()
+    let hudNoticeSubject = PassthroughSubject<ConduitHUDItem, Never>()
 
-    private static let maxStatusCardHistoryCount = 20
     private static let sharedFileSaveDirectoryDefaultsKey = "sharedFileSaveDirectoryPath"
+    private static let autoCopyVerificationCodesDefaultsKey = "autoCopyVerificationCodes"
     static let networkUnavailableErrorMessage = "当前网络不可用"
 
     private let localServer: LocalServer
@@ -44,18 +48,32 @@ final class AppState: ObservableObject {
     var pendingDiagnosticStateWriteTask: Task<Void, Never>?
     private let connectivityMonitor = AppConnectivityMonitor()
     private let pairingApprovalPresenter = AppPairingApprovalPresenter()
-    private let statusCardPanelPresenter = AppStatusCardPanelPresenter()
     private let sharedFileCommandController: AppSharedFileCommandController
     private let outboundFileCommandController: AppOutboundFileCommandController
+    private let launchAtLoginController: any LaunchAtLoginControlling
+    let verificationClipboardCoordinator: VerificationClipboardCoordinator
     var registeredDevices: [LocalRegisteredDevice] = []
     var transientActionSummaries: [String: LocalNotificationSummary] = [:]
-    var recentStatusCards: [StatusCardState] = []
-    init(localServer: LocalServer = LocalServer()) {
+    init(
+        localServer: LocalServer = LocalServer(),
+        verificationClipboardCoordinator: VerificationClipboardCoordinator = VerificationClipboardCoordinator(),
+        launchAtLoginController: any LaunchAtLoginControlling = SystemLaunchAtLoginController()
+    ) {
         self.localServer = localServer
+        self.verificationClipboardCoordinator = verificationClipboardCoordinator
+        self.launchAtLoginController = launchAtLoginController
         localServerLifecycleController = AppLocalServerLifecycleController(localServer: localServer)
         let sharedFileCommandController = AppSharedFileCommandController()
         self.sharedFileCommandController = sharedFileCommandController
         outboundFileCommandController = AppOutboundFileCommandController()
+        if UserDefaults.standard.object(forKey: Self.autoCopyVerificationCodesDefaultsKey) != nil {
+            autoCopyVerificationCodes = UserDefaults.standard.bool(forKey: Self.autoCopyVerificationCodesDefaultsKey)
+        } else {
+            autoCopyVerificationCodes = true
+        }
+        let initialLoginStatus = launchAtLoginController.status
+        launchAtLoginStatus = initialLoginStatus
+        launchAtLoginEnabled = initialLoginStatus == .enabled
         sharedFileSaveDirectoryPath = sharedFileCommandController.savedDirectoryPath(
             forKey: Self.sharedFileSaveDirectoryDefaultsKey
         )
@@ -85,6 +103,118 @@ final class AppState: ObservableObject {
         commandCompletedSubject.eraseToAnyPublisher()
     }
 
+    var hudNoticePublisher: AnyPublisher<ConduitHUDItem, Never> {
+        hudNoticeSubject.eraseToAnyPublisher()
+    }
+
+    func refreshLaunchAtLoginStatus() {
+        let status = launchAtLoginController.status
+        launchAtLoginStatus = status
+        launchAtLoginEnabled = status == .enabled
+    }
+
+    func openLaunchAtLoginSettings() {
+        launchAtLoginController.openSystemSettings()
+    }
+
+    func setLaunchAtLoginEnabled(_ enabled: Bool) {
+        do {
+            try launchAtLoginController.setEnabled(enabled)
+            refreshLaunchAtLoginStatus()
+            switch launchAtLoginStatus {
+            case .enabled:
+                actionFeedbackMessage = "已开启登录时自动启动"
+            case .requiresApproval:
+                actionFeedbackMessage = "请在系统设置「登录项」中允许自动启动"
+            case .disabled:
+                actionFeedbackMessage = "已关闭登录时自动启动"
+            }
+            lastError = nil
+        } catch {
+            refreshLaunchAtLoginStatus()
+            lastError = "无法更新开机启动：\(error.localizedDescription)"
+        }
+        writeDiagnosticState()
+    }
+
+    func sendClipboardTextToAndroid() {
+        let maxClipboardBytes = 64 * 1024
+        let rawText = NSPasteboard.general.string(forType: .string)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !rawText.isEmpty else {
+            actionFeedbackMessage = "剪贴板里还没有文本或链接"
+            hudNoticeSubject.send(
+                .statusNotice(
+                    id: "clipboard-empty-\(UUID().uuidString)",
+                    title: "剪贴板为空",
+                    detail: "请先复制文本或链接",
+                    badge: "未发送"
+                )
+            )
+            writeDiagnosticState()
+            return
+        }
+
+        guard rawText.utf8.count <= maxClipboardBytes else {
+            actionFeedbackMessage = "剪贴板文本超过 64 KB，建议保存为文件发送"
+            hudNoticeSubject.send(
+                .statusNotice(
+                    id: "clipboard-too-large-\(UUID().uuidString)",
+                    title: "文本过长",
+                    detail: "超过 64 KB，请改用发文件",
+                    badge: "未发送"
+                )
+            )
+            writeDiagnosticState()
+            return
+        }
+
+        let target = pairedDeviceName ?? "手机"
+        let preview = rawText.count > 32 ? "\(rawText.prefix(32))…" : rawText
+        Task {
+            let deliveredCount = await localServer.broadcastSharedText(rawText)
+            if deliveredCount > 0 {
+                actionFeedbackMessage = "已发送剪贴板到 \(target)"
+                hudNoticeSubject.send(
+                    .statusNotice(
+                        id: "clipboard-sent-\(UUID().uuidString)",
+                        title: "发给 \(target)",
+                        detail: preview,
+                        badge: "已发送"
+                    )
+                )
+            } else {
+                actionFeedbackMessage = "手机当前未连上实时通道，请先保持连接"
+                hudNoticeSubject.send(
+                    .statusNotice(
+                        id: "clipboard-offline-\(UUID().uuidString)",
+                        title: "未送达 \(target)",
+                        detail: "请确认手机已连接",
+                        badge: "未连接"
+                    )
+                )
+            }
+            writeDiagnosticState()
+        }
+    }
+
+    func copyReceivedImageToClipboard(atPath path: String, fileName: String) {
+        if ConduitImagePreviewSupport.copyImageToPasteboard(atPath: path) {
+            actionFeedbackMessage = "已复制图片 \(fileName)"
+            hudNoticeSubject.send(
+                .statusNotice(
+                    id: "image-copied-\(UUID().uuidString)",
+                    title: "已复制图片",
+                    detail: fileName,
+                    badge: "⌘V 粘贴"
+                )
+            )
+        } else {
+            actionFeedbackMessage = "无法复制图片 \(fileName)"
+        }
+        writeDiagnosticState()
+    }
+
     func chooseSharedFileSaveDirectory() {
         guard let directoryURL = sharedFileCommandController.chooseSaveDirectory(
             currentDirectoryURL: effectiveSharedFileSaveDirectoryURL
@@ -104,16 +234,57 @@ final class AppState: ObservableObject {
         writeDiagnosticState()
     }
 
+    func setAutoCopyVerificationCodes(_ enabled: Bool) {
+        autoCopyVerificationCodes = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.autoCopyVerificationCodesDefaultsKey)
+        if !enabled {
+            verificationClipboardCoordinator.cancelPendingExpiration()
+        }
+        actionFeedbackMessage = enabled
+            ? "已开启验证码自动复制（60 秒后安全清理）"
+            : "已关闭验证码自动复制"
+        writeDiagnosticState()
+    }
+
     func chooseOutboundFilesForAndroid() {
         guard let fileURLs = outboundFileCommandController.chooseFiles() else {
             return
         }
 
+        enqueueOutboundFiles(fileURLs)
+    }
+
+    func enqueueOutboundFiles(_ fileURLs: [URL]) {
+        let validURLs = StatusBarFileDropValidator.extractRegularFileURLs(from: fileURLs)
+        guard !validURLs.isEmpty else {
+            actionFeedbackMessage = "没有可发送的文件"
+            hudNoticeSubject.send(
+                .statusNotice(
+                    id: "outbound-empty-\(UUID().uuidString)",
+                    title: "无法发送",
+                    detail: "仅支持发送普通文件",
+                    badge: "已忽略"
+                )
+            )
+            writeDiagnosticState()
+            return
+        }
+
+        let target = pairedDeviceName ?? "手机"
+        let detail = validURLs.count == 1 ? validURLs[0].lastPathComponent : "\(validURLs.count) 个文件"
         Task {
-            guard let update = await outboundFileCommandController.enqueue(fileURLs, using: localServer) else {
+            guard let update = await outboundFileCommandController.enqueue(validURLs, using: localServer) else {
                 return
             }
             apply(outboundFileQueueUpdate: update)
+            hudNoticeSubject.send(
+                .statusNotice(
+                    id: "outbound-\(UUID().uuidString)",
+                    title: "发给 \(target)",
+                    detail: detail,
+                    badge: update.pendingOutboundFiles.isEmpty ? "失败" : "已入队"
+                )
+            )
         }
     }
 
@@ -208,7 +379,7 @@ final class AppState: ObservableObject {
         Task {
             let snapshot = await localServer.resetPairing()
             apply(pairingResetProjection: AppPairingResetProjector.reset())
-            statusCardPanelPresenter.dismiss()
+            verificationClipboardCoordinator.cancelPendingExpiration()
             pairingApprovalPresenter.reset()
             await clearPersistedActionResults()
             if let snapshot {
@@ -230,12 +401,6 @@ final class AppState: ObservableObject {
         Task {
             _ = await localServer.rejectPairingRequest(request.requestId)
         }
-    }
-
-    func dismissStatusCard() {
-        statusCard = nil
-        statusCardPanelPresenter.dismiss()
-        writeDiagnosticState()
     }
 
     func dismissSharedFileReceiveStatus() {
@@ -413,7 +578,6 @@ final class AppState: ObservableObject {
         transientNotifications = projection.transientNotifications
         registeredDevices = projection.registeredDevices
         pendingPairingRequests = projection.pendingPairingRequests
-        statusCard = projection.statusCard
         sharedFileReceiveStatus = projection.sharedFileReceiveStatus
         pendingOutboundFiles = projection.pendingOutboundFiles
         transientActionSummaries = projection.transientActionSummaries
@@ -443,47 +607,6 @@ final class AppState: ObservableObject {
             for: request,
             onApprove: approvePairingRequest,
             onReject: rejectPairingRequest
-        )
-    }
-
-    func updateStatusCardIfNeeded(from summary: LocalNotificationSummary) {
-        guard let card = StatusCardClassifier.cardState(from: summary) else {
-            return
-        }
-
-        let projection = AppStatusCardProjector.project(
-            incomingCard: card,
-            currentCard: statusCard,
-            recentCards: recentStatusCards,
-            maxHistoryCount: Self.maxStatusCardHistoryCount
-        )
-        apply(statusCardProjection: projection)
-        statusCardPanelPresenter.show(appState: self)
-        writeDiagnosticState()
-
-        if projection.statusCard.stage == .completed {
-            scheduleStatusCardDismiss(for: projection.statusCard)
-        } else {
-            statusCardPanelPresenter.cancelScheduledDismiss()
-        }
-    }
-
-    private func apply(statusCardProjection projection: AppStatusCardProjection) {
-        statusCard = projection.statusCard
-        recentStatusCards = projection.recentStatusCards
-    }
-
-    private func scheduleStatusCardDismiss(for card: StatusCardState) {
-        statusCardPanelPresenter.scheduleCompletedDismiss(
-            for: card,
-            isCurrentCompleted: { [weak self] in
-                self?.statusCard?.id == card.id
-                    && self?.statusCard?.updatedAt == card.updatedAt
-                    && self?.statusCard?.stage == .completed
-            },
-            onDismiss: { [weak self] in
-                self?.dismissStatusCard()
-            }
         )
     }
 

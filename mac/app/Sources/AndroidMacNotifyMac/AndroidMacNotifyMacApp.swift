@@ -22,6 +22,13 @@ private final class AndroidMacNotifyMacAppDelegate: NSObject, NSApplicationDeleg
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let appState = Self.appState, !urls.isEmpty else {
+            return
+        }
+        appState.enqueueOutboundFiles(urls)
+    }
 }
 
 @main
@@ -40,7 +47,7 @@ struct AndroidMacNotifyMacApp: App {
         WindowGroup("Android Mac Notify", id: "main") {
             MainWindowView(appState: appState)
         }
-        .defaultSize(width: 860, height: 680)
+        .defaultSize(width: 660, height: 500)
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .appSettings) {

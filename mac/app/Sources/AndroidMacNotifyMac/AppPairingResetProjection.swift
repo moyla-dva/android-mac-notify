@@ -8,7 +8,6 @@ struct AppPairingResetProjection: Equatable {
     let transientNotifications: [LocalNotificationSummary]
     let registeredDevices: [LocalRegisteredDevice]
     let pendingPairingRequests: [PairingApprovalRequest]
-    let statusCard: StatusCardState?
     let sharedFileReceiveStatus: SharedFileReceiveStatus?
     let pendingOutboundFiles: [OutboundFileRecord]
     let transientActionSummaries: [String: LocalNotificationSummary]
@@ -28,7 +27,6 @@ enum AppPairingResetProjector {
             transientNotifications: [],
             registeredDevices: [],
             pendingPairingRequests: [],
-            statusCard: nil,
             sharedFileReceiveStatus: nil,
             pendingOutboundFiles: [],
             transientActionSummaries: [:],

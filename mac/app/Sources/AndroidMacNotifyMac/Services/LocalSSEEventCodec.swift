@@ -13,6 +13,13 @@ enum LocalSSEEventCodec {
     }
 
     static func event(name: String, data: String) -> Data {
-        Data("event: \(name)\ndata: \(data)\n\n".utf8)
+        let normalized = data
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let dataLines = normalized
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { "data: \($0)" }
+            .joined(separator: "\n")
+        return Data("event: \(name)\n\(dataLines)\n\n".utf8)
     }
 }

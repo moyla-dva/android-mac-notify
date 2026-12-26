@@ -28,7 +28,7 @@ struct LocalServerRoutingStateTests {
                     appPackage: "com.test",
                     appName: "Test",
                     title: "Title",
-                    text: "Body",
+                    text: "https://example.com",
                     postedAt: 12,
                     notificationKey: "notification-1"
                 ),

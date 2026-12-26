@@ -5,33 +5,28 @@ struct MainWindowView: View {
     @State private var selectedSection: MainWindowSection = .history
 
     var body: some View {
-        HStack(spacing: 0) {
-            MainWindowSidebar(selectedSection: $selectedSection, appState: appState)
+        VStack(alignment: .leading, spacing: 0) {
+            MainWindowTopBar(selectedSection: $selectedSection, appState: appState)
 
-            Divider()
-                .overlay(RelayMacTheme.border)
+            Rectangle()
+                .fill(Color.white.opacity(0.08))
+                .frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 0) {
-                MainWindowTitleBar()
-
-                Divider()
-                    .overlay(RelayMacTheme.border)
-
-                ScrollView {
-                    sectionContent
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 14)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-                .background(RelayMacTheme.window)
+            ScrollView {
+                sectionContent
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(RelayMacTheme.window)
+        .background(
+            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow, state: .active)
+                .overlay(Color.black.opacity(0.32))
+        )
         .foregroundStyle(RelayMacTheme.primaryText)
         .tint(RelayMacTheme.accent)
         .preferredColorScheme(.dark)
-        .frame(minWidth: 860, minHeight: 600)
+        .frame(minWidth: 580, minHeight: 440)
     }
 
     @ViewBuilder
@@ -40,12 +35,23 @@ struct MainWindowView: View {
         case .history:
             RelayRecordListView(
                 appState: appState,
-                notifications: appState.recentNotifications
+                notifications: mergedHistoryNotifications
             )
         case .files:
             FileLedgerView(appState: appState)
         case .connectionDevices:
             ConnectionDevicesView(appState: appState)
         }
+    }
+
+    private var mergedHistoryNotifications: [LocalNotificationSummary] {
+        var seen: Set<String> = []
+        var merged: [LocalNotificationSummary] = []
+        for summary in appState.transientNotifications + appState.recentNotifications {
+            if seen.insert(summary.eventId).inserted {
+                merged.append(summary)
+            }
+        }
+        return merged.sorted { $0.receivedAt > $1.receivedAt }
     }
 }

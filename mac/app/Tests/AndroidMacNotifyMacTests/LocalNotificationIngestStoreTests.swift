@@ -70,7 +70,7 @@ struct LocalNotificationIngestStoreTests {
             appName: "短信",
             title: "1069",
             text: "",
-            decisionText: "1069\n您的验证码是 778899，请在 5 分钟内完成登录。"
+            decisionText: "1069\n登录，验证码778899，切勿将验证码泄露于他人。"
         )
 
         let result = store.ingest(payload: payload, receivedAt: 1_000)
@@ -85,10 +85,10 @@ struct LocalNotificationIngestStoreTests {
     }
 
     @Test
-    func testDeliveryNotificationRoutesToStatusCardAndHistory() {
+    func testNonVerificationNotificationIsNotPersistedToHistory() {
         var store = LocalNotificationIngestStore()
         let payload = notificationPayload(
-            eventId: "event-delivery",
+            eventId: "event-non-verification",
             appPackage: "com.sankuai.meituan.takeoutnew",
             appName: "美团外卖",
             title: "美团外卖",
@@ -98,33 +98,12 @@ struct LocalNotificationIngestStoreTests {
         let result = store.ingest(payload: payload, receivedAt: 1_000)
         let summary = result.acceptedSummary
 
-        #expect(summary?.ruleDecision.primarySurface == .statusCard)
-        #expect(summary?.ruleDecision.statusCardPolicy == .quietUpdate)
-        #expect(summary?.ruleDecision.reasonCodes.contains("delivery_status_update") == true)
-        #expect(store.storedSummaries.map(\.eventId) == ["event-delivery"])
-    }
-
-    @Test
-    func testTelegramResourcePromotionRoutesToSilentHistoryOnly() {
-        var store = LocalNotificationIngestStore()
-        let payload = notificationPayload(
-            eventId: "event-telegram-resource-promo",
-            appPackage: "org.telegram.messenger.web",
-            appName: "Telegram",
-            title: "秋月资源分享社-破解软件VPN",
-            text: "推荐一个大家都在用的暗网资源搜索频道。下载地址：夸克盘 / 蓝奏云。"
-        )
-
-        let result = store.ingest(payload: payload, receivedAt: 1_000)
-        let summary = result.acceptedSummary
-
-        #expect(summary?.ruleDecision.reasonCodes.contains("nlp_category:marketing") == true)
-        #expect(summary?.ruleDecision.primarySurface == .history)
+        #expect(summary?.ruleDecision.reasonCodes.contains("nlp_category:normal") == true)
         #expect(summary?.ruleDecision.interruptionLevel == InterruptionLevel.none)
         #expect(summary?.ruleDecision.shouldPresentSystemNotification == false)
         #expect(summary?.routesToActionInbox == false)
         #expect(summary.map(NotificationPresenter.shouldPresent(summary:)) == false)
-        #expect(store.storedSummaries.map(\.eventId) == ["event-telegram-resource-promo"])
+        #expect(store.storedSummaries.isEmpty)
     }
 
     @Test

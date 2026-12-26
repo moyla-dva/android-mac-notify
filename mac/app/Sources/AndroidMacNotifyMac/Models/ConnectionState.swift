@@ -17,17 +17,17 @@ enum ConnectionState: Equatable {
         case .waitingForPair:
             return "等待配对"
         case let .connected(deviceName):
-            return "接力可用 \(deviceName)"
+            return "已连接 \(deviceName)"
         case let .macReceiverPaused(deviceName):
-            return "Mac 已暂停接收 \(deviceName)"
+            return "已暂停接收 \(deviceName)"
         case let .deviceRelayPaused(deviceName):
-            return "手机已暂停接力 \(deviceName)"
+            return "手机已暂停 \(deviceName)"
         case .disconnectedRetrying:
-            return "等待手机接力"
+            return "等待手机重连"
         case .authFailed:
-            return "配对失效"
+            return "配对已失效"
         case .networkUnavailable:
-            return "本机网络不可用"
+            return "网络不可用"
         }
     }
 

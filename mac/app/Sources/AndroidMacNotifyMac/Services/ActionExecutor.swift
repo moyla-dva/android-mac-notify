@@ -125,11 +125,20 @@ enum ActionExecutor {
             return nil
         }
 
+        let candidate: URL?
         if let url = URL(string: trimmed), url.scheme != nil {
-            return url
+            candidate = url
+        } else {
+            candidate = URL(string: "https://\(trimmed)")
         }
 
-        return URL(string: "https://\(trimmed)")
+        guard let url = candidate,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return nil
+        }
+
+        return url
     }
 
     private static func result(

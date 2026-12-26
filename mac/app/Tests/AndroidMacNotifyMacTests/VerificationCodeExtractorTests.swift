@@ -58,6 +58,17 @@ struct VerificationCodeExtractorTests {
     }
 
     @Test
+    func testSmsVerificationCodeCanTouchChineseKeyword() {
+        let context = VerificationCodeExtractor.extract(
+            from: "10691039870000000112",
+            text: "...登录，验证码727520，切勿将验证码泄露于他人，本条验证码有效期15分钟。",
+            appName: "com.android.mms"
+        )
+
+        #expect(context?.code == "727520")
+    }
+
+    @Test
     func testSmsVerificationKeywordWithoutCodeDoesNotExtractSenderNumber() {
         let context = VerificationCodeExtractor.extract(
             from: "1069",

@@ -13,7 +13,6 @@ struct AppPairingResetProjectionTests {
         #expect(projection.transientNotifications.isEmpty)
         #expect(projection.registeredDevices.isEmpty)
         #expect(projection.pendingPairingRequests.isEmpty)
-        #expect(projection.statusCard == nil)
         #expect(projection.sharedFileReceiveStatus == nil)
         #expect(projection.pendingOutboundFiles.isEmpty)
         #expect(projection.transientActionSummaries.isEmpty)

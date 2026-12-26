@@ -6,6 +6,9 @@ struct LocalWebSocketEventMessage: Codable, Equatable, Sendable {
 }
 
 enum LocalWebSocketEventCodec {
+    static let outboxChangedEventName = "outbox_changed"
+    static let sharedTextEventName = "shared_text"
+
     static func message(name: String, data: String) -> LocalWebSocketEventMessage {
         LocalWebSocketEventMessage(event: name, data: data)
     }

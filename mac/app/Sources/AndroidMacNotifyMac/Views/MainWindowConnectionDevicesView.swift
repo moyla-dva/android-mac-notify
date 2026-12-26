@@ -9,22 +9,23 @@ struct ConnectionDevicesView: View {
             HStack(spacing: 12) {
                 Circle()
                     .fill(connectionAccent)
-                    .frame(width: 10, height: 10)
+                    .frame(width: 9, height: 9)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(appState.connectionState.title)
-                        .font(.headline.weight(.semibold))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
                     Text(statusDescription)
-                        .font(.callout)
+                        .font(.system(size: 12))
                         .foregroundStyle(RelayMacTheme.secondaryText)
                 }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RelayMacTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+            .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(RelayMacTheme.border, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
             )
 
             TrustedDevicesView(appState: appState)
@@ -45,10 +46,25 @@ struct ConnectionDevicesView: View {
     }
 
     private var statusDescription: String {
-        if let pairedDeviceName = appState.pairedDeviceName {
-            return "\(pairedDeviceName) 已连接。需要查看设备状态或恢复信息时，可在这里查看。"
+        switch appState.connectionState {
+        case let .connected(deviceName):
+            return "\(deviceName) 已连接，验证码、文件与链接将自动在两台设备间接力。"
+        case .waitingForPair:
+            return "本地接力服务已启动，在手机端发起连接并在 Mac 确认即可完成配对。"
+        case .disconnectedRetrying:
+            let deviceName = appState.pairedDeviceName ?? "手机"
+            return "暂时联系不上 \(deviceName)，请确认两台设备在同一局域网或热点下。"
+        case let .macReceiverPaused(deviceName):
+            return "Mac 端已暂停接收来自 \(deviceName) 的消息，点击上方「恢复」可继续。"
+        case let .deviceRelayPaused(deviceName):
+            return "\(deviceName) 已暂停接力，可在手机端轻点连线恢复。"
+        case .authFailed:
+            return "旧配对凭证已失效，请在手机端重新发起配对。"
+        case .networkUnavailable:
+            return "当前没有可用的局域网或热点连接。"
+        case .unpaired:
+            return "在这里查看当前连接状态、设备与恢复信息。"
         }
-        return "在这里查看当前连接状态、设备与恢复信息。"
     }
 }
 
@@ -60,15 +76,15 @@ private struct RelayBehaviorSnapshotView: View {
             VStack(spacing: 0) {
                 RuleExplanationRow(
                     systemImage: "number",
-                    title: "验证码短信",
-                    detail: "检测到 4-8 位验证码时优先提供复制。",
+                    title: "短信验证码",
+                    detail: "收到后自动写入剪贴板（60 秒后安全清理），顶部悬浮胶囊即时提示。",
                     tone: .accent
                 )
                 RelayInsetDivider()
                 RuleExplanationRow(
-                    systemImage: "safari",
-                    title: "链接分享",
-                    detail: "保留来源应用与域名，可直接在 Mac 打开。",
+                    systemImage: "arrow.left.arrow.right",
+                    title: "文件与链接",
+                    detail: "支持拖入菜单栏发给手机，或从手机分享文件、网页和文本到 Mac。",
                     tone: .success
                 )
             }
@@ -86,7 +102,7 @@ private struct RelayRecoverySnapshotView: View {
             VStack(spacing: 0) {
                 DiagnosticRow(title: "接力服务", value: receiverSummary, systemImage: "dot.radiowaves.left.and.right")
                 RelayInsetDivider()
-                DiagnosticRow(title: "Host", value: "\(appState.currentHost):\(appState.currentPort)", systemImage: "network")
+                DiagnosticRow(title: "局域网地址", value: "\(appState.currentHost):\(appState.currentPort)", systemImage: "network")
 
                 if let lastError = appState.lastError {
                     RelayInsetDivider()
@@ -98,11 +114,12 @@ private struct RelayRecoverySnapshotView: View {
                 Button("复制诊断摘要") {
                     copyDiagnosticSummary()
                 }
-                    .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .ghost)))
+                .buttonStyle(ConduitGhostPillButtonStyle())
+
                 Button("重新检查") {
                     appState.startLocalServer()
                 }
-                .buttonStyle(AnyButtonStyle(MenuActionButtonStyle(tone: .ghost)))
+                .buttonStyle(ConduitGhostPillButtonStyle())
             }
         }
     }
@@ -241,7 +258,7 @@ private struct DiagnosticRow: View {
 
     private var valueFont: Font {
         switch title {
-        case "Host", "Mac ID", "Pairing Token", "保存目录":
+        case "局域网地址", "Host", "Mac ID", "Pairing Token", "保存目录":
             return .caption2.monospaced()
         default:
             return .callout

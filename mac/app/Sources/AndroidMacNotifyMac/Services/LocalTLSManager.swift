@@ -105,9 +105,10 @@ actor LocalTLSManager {
         let p12Data = try Data(contentsOf: tempP12URL)
         let derData = try Data(contentsOf: tempDerURL)
 
-        // Save to persistent directory
+        // Save to persistent directory with restrictive permissions on private key material
         try fileManager.createDirectory(at: appSupportDir, withIntermediateDirectories: true)
         try p12Data.write(to: persistentP12URL, options: .atomic)
+        try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: persistentP12URL.path)
         try derData.write(to: persistentDerURL, options: .atomic)
 
         return try parseIdentity(p12Data: p12Data, derData: derData)
