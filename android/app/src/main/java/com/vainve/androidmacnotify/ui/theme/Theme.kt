@@ -13,11 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
     primary = RelayTextPrimary,
-    onPrimary = RelayBlack,
+    onPrimary = RelayPrimaryInk,
     primaryContainer = RelaySurface2,
     onPrimaryContainer = RelayTextSecondary,
     secondary = RelayGreen,
-    onSecondary = RelayBlack,
+    onSecondary = RelayPrimaryInk,
     secondaryContainer = RelayGreenDim,
     onSecondaryContainer = RelayGreen,
     tertiary = RelayAmber,

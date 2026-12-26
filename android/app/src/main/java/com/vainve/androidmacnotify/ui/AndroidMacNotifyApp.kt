@@ -118,8 +118,6 @@ fun AndroidMacNotifyApp(
                 PairingSetupScreen(
                     uiState = uiState,
                     onRegister = onRegister,
-                    onSetRelayEnabled = onSetRelayEnabled,
-                    onRefreshConnectionStatus = onRefreshConnectionStatus,
                     onRefreshDiscovery = onRefreshDiscovery,
                     onSelectDiscoveredDevice = onSelectDiscoveredDevice,
                     onOpenSettings = { showUnpairedManualSettings = true },

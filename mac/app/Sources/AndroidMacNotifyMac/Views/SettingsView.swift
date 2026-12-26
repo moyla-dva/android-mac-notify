@@ -42,13 +42,18 @@ struct SettingsView: View {
                 .frame(maxWidth: 780, alignment: .topLeading)
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(RelayMacTheme.window)
         }
-        .background(RelayMacTheme.window)
+        .background(
+            VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow, state: .active)
+                .overlay(Color.black.opacity(0.32))
+        )
         .foregroundStyle(RelayMacTheme.primaryText)
         .tint(RelayMacTheme.accent)
         .preferredColorScheme(.dark)
-        .frame(minWidth: 620, minHeight: 420)
+        .frame(minWidth: 580, minHeight: 420)
+        .onAppear {
+            appState.refreshLaunchAtLoginStatus()
+        }
         .confirmationDialog("清空通知历史？", isPresented: $isShowingClearHistoryConfirmation) {
             Button("清空", role: .destructive) {
                 appState.clearNotificationHistory()
@@ -318,7 +323,7 @@ private struct SettingsSpecRow: View {
                     .foregroundStyle(RelayMacTheme.primaryText)
 
                 Text(source)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(RelayMacTheme.secondaryText)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -499,19 +504,19 @@ private struct SettingsQuietButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .padding(.horizontal, RelayMacTheme.space3)
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .foregroundStyle(foregroundColor)
                 .background(
-                    RoundedRectangle(cornerRadius: RelayMacTheme.radiusSM)
+                    Capsule()
                         .fill(backgroundColor)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: RelayMacTheme.radiusSM)
+                    Capsule()
                         .stroke(borderColor, lineWidth: 1)
                 )
-                .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+                .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
                 .animation(.easeOut(duration: 0.12), value: isHovered)
                 .onHover { isHovered = $0 }
@@ -520,21 +525,18 @@ private struct SettingsQuietButtonStyle: ButtonStyle {
         private var foregroundColor: Color {
             switch tone {
             case .ghost:
-                return RelayMacTheme.primaryText
+                return isHovered ? .white : RelayMacTheme.primaryText
             case .subtleDanger:
                 return RelayMacTheme.danger
             }
         }
 
         private var backgroundColor: Color {
-            guard isHovered || configuration.isPressed else {
-                return Color.clear
-            }
             switch tone {
             case .ghost:
-                return RelayMacTheme.hoverFill
+                return Color.white.opacity(isHovered || configuration.isPressed ? 0.12 : 0.05)
             case .subtleDanger:
-                return RelayMacTheme.dangerMuted
+                return isHovered || configuration.isPressed ? RelayMacTheme.dangerMuted : Color.clear
             }
         }
 

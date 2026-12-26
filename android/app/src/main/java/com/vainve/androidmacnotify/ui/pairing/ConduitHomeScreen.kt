@@ -59,8 +59,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,16 +74,21 @@ import androidx.compose.ui.unit.sp
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.ui.PairingUiState
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
+import com.vainve.androidmacnotify.ui.theme.RelayBlack
+import com.vainve.androidmacnotify.ui.theme.RelayGreen
 import com.vainve.androidmacnotify.ui.theme.RelayMono
+import com.vainve.androidmacnotify.ui.theme.RelayPrimaryInk
+import com.vainve.androidmacnotify.ui.theme.RelaySurface1
+import com.vainve.androidmacnotify.ui.theme.RelayTextPrimary
 import com.vainve.androidmacnotify.ui.transfer.SharedFileDeliveryStage
 import com.vainve.androidmacnotify.ui.transfer.SharedFileTransferUi
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
-private val ConduitCanvas = Color(0xFF0B0C0E)
-private val ConduitSignal = Color(0xFF34D399)
-private val ConduitPrimaryBg = Color(0xFFF5F4F0)
-private val ConduitPrimaryInk = Color(0xFF0D0E10)
+private val ConduitCanvas = RelayBlack
+private val ConduitSignal = RelayGreen
+private val ConduitPrimaryBg = RelayTextPrimary
+private val ConduitPrimaryInk = RelayPrimaryInk
 private val ConduitBorder = Color.White.copy(alpha = 0.11f)
 private val ConduitSurface = Color.White.copy(alpha = 0.045f)
 
@@ -111,6 +122,7 @@ fun ConduitHomeScreen(
     var showSettingsSheet by remember { mutableStateOf(false) }
     var clipboardFeedback by remember { mutableStateOf<String?>(null) }
     val clipboardManager = LocalClipboardManager.current
+    val hapticFeedback = LocalHapticFeedback.current
 
     val transfer = uiState.fileTransfer.sharedFileTransfer
     val transferId = transfer?.transferId
@@ -199,7 +211,10 @@ fun ConduitHomeScreen(
                 PhysicalConduitBridge(
                     isRunning = uiState.relayEnabled,
                     isOnline = isOnline,
-                    onClick = { onSetRelayEnabled(!uiState.relayEnabled) },
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSetRelayEnabled(!uiState.relayEnabled)
+                    },
                 )
 
                 Spacer(modifier = Modifier.height(26.dp))
@@ -390,7 +405,7 @@ fun ConduitHomeScreen(
         ModalBottomSheet(
             onDismissRequest = { showSettingsSheet = false },
             sheetState = sheetState,
-            containerColor = Color(0xFF141519),
+            containerColor = RelaySurface1,
             contentColor = ConduitPrimaryBg,
         ) {
             Column(
@@ -468,22 +483,28 @@ private fun ConduitTopIconButton(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = ConduitSurface,
-        border = BorderStroke(1.dp, ConduitBorder),
+    // 48dp accessible touch target framing a crisp 38dp visual pill
+    Box(
         modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = ConduitPrimaryBg.copy(alpha = 0.8f),
-                modifier = Modifier.size(18.dp),
-            )
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = ConduitSurface,
+            border = BorderStroke(1.dp, ConduitBorder),
+            modifier = Modifier.size(38.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = ConduitPrimaryBg.copy(alpha = 0.8f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
@@ -496,10 +517,10 @@ private fun PhysicalConduitBridge(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "ConduitPulse")
     val pulseFraction by infiniteTransition.animateFloat(
-        initialValue = -0.3f,
-        targetValue = 1.3f,
+        initialValue = -0.25f,
+        targetValue = 1.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "PulseFraction",
@@ -514,8 +535,8 @@ private fun PhysicalConduitBridge(
                 indication = null,
                 onClick = onClick,
             ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -533,37 +554,62 @@ private fun PhysicalConduitBridge(
             }
         }
 
+        // Curved Optical Arc Bridge echoing Option A app icon and Mac menu bar glyph
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .height(8.dp),
+                .height(48.dp)
+                .padding(bottom = 14.dp),
         ) {
-            val midY = size.height / 2f
-            drawLine(
-                color = Color.White.copy(alpha = if (isRunning) 0.14f else 0.08f),
-                start = Offset(0f, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round,
+            val start = Offset(0f, size.height * 0.82f)
+            val end = Offset(size.width, size.height * 0.82f)
+            val control = Offset(size.width * 0.5f, size.height * 0.04f)
+
+            val arcPath = Path().apply {
+                moveTo(start.x, start.y)
+                quadraticTo(control.x, control.y, end.x, end.y)
+            }
+
+            val baseStroke = if (isRunning) {
+                Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+            } else {
+                Stroke(
+                    width = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f),
+                )
+            }
+
+            drawPath(
+                path = arcPath,
+                color = Color.White.copy(alpha = if (isRunning) 0.16f else 0.10f),
+                style = baseStroke,
             )
 
             if (isOnline) {
-                val beamWidth = size.width * 0.42f
-                val centerX = size.width * pulseFraction
-                val startX = (centerX - beamWidth / 2f).coerceIn(0f, size.width)
-                val endX = (centerX + beamWidth / 2f).coerceIn(0f, size.width)
-                if (endX > startX) {
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, ConduitSignal, Color.Transparent),
-                            startX = startX,
-                            endX = endX,
-                        ),
-                        start = Offset(startX, midY),
-                        end = Offset(endX, midY),
-                        strokeWidth = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
+                val measure = PathMeasure()
+                measure.setPath(arcPath, false)
+                val length = measure.length
+                val segWidth = length * 0.38f
+                val startDist = (length * pulseFraction - segWidth / 2f).coerceIn(0f, length)
+                val stopDist = (length * pulseFraction + segWidth / 2f).coerceIn(0f, length)
+                if (stopDist > startDist) {
+                    val segmentPath = Path()
+                    if (measure.getSegment(startDist, stopDist, segmentPath, true)) {
+                        drawPath(
+                            path = segmentPath,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    ConduitSignal.copy(alpha = 0.95f),
+                                    Color.Transparent,
+                                ),
+                                startX = size.width * (pulseFraction - 0.25f),
+                                endX = size.width * (pulseFraction + 0.25f),
+                            ),
+                            style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
                 }
             }
         }

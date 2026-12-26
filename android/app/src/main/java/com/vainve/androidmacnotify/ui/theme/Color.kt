@@ -2,20 +2,22 @@ package com.vainve.androidmacnotify.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val RelayBlack = Color(0xFF0A0A0A)
-val RelaySurface1 = Color(0xFF111111)
-val RelaySurface2 = Color(0xFF181818)
-val RelaySurface3 = Color(0xFF202020)
-val RelaySurface4 = Color(0xFF2A2A2A)
+// Desk Conduit v3 Obsidian Palette (synced with .interface-design/system.md & macOS RelayMacTheme)
+val RelayBlack = Color(0xFF0B0C0E)
+val RelaySurface1 = Color(0xFF141519)
+val RelaySurface2 = Color(0xFF1A1C21)
+val RelaySurface3 = Color(0xFF22252B)
+val RelaySurface4 = Color(0xFF2E323A)
 
-val RelayTextPrimary = Color(0xFFF0EDE8)
-val RelayTextSecondary = Color(0xFF9A9690)
-val RelayTextTertiary = Color(0xFF5A5652)
-val RelayTextQuaternary = Color(0xFF363330)
+val RelayTextPrimary = Color(0xFFF5F4F0)
+val RelayPrimaryInk = Color(0xFF0D0E10)
+val RelayTextSecondary = Color(0xFFA39E96)
+val RelayTextTertiary = Color(0xFF6B6760)
+val RelayTextQuaternary = Color(0xFF3A3936)
 
-val RelayGreen = Color(0xFF4ADE80)
-val RelayGreenDim = Color(0xFF122318)
-val RelayGreenBorder = Color(0xFF183824)
+val RelayGreen = Color(0xFF34D399)
+val RelayGreenDim = Color(0xFF0E261E)
+val RelayGreenBorder = Color(0xFF1A4637)
 
 val RelayAmber = Color(0xFFFBBF24)
 val RelayAmberDim = Color(0xFF271F0D)
