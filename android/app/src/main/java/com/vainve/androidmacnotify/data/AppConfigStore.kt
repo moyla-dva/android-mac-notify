@@ -109,6 +109,9 @@ open class AppConfigStore(private val context: Context) {
             if (preferences[Keys.port] == null) {
                 preferences[Keys.port] = 38471
             }
+            // Clear transient transfer flags on process/service start so killed downloads never wedge sync
+            preferences[Keys.isCheckingMacOutboundFiles] = false
+            preferences[Keys.isReceivingMacOutboundFile] = false
         }
     }
 
@@ -126,6 +129,31 @@ open class AppConfigStore(private val context: Context) {
             preferences[Keys.port] = port
             preferences[Keys.pairingToken] = pairingToken.trim()
             preferences[Keys.deviceDisplayName] = deviceDisplayName.trim()
+            if (normalizedFingerprint != null) {
+                preferences[Keys.tlsSha256Fingerprint] = normalizedFingerprint
+            } else if (clearTlsSha256Fingerprint) {
+                preferences.remove(Keys.tlsSha256Fingerprint)
+            }
+        }
+    }
+
+    open suspend fun updateDiscoveredMacEndpoint(
+        host: String,
+        port: Int,
+        macDisplayName: String? = null,
+        tlsSha256Fingerprint: String? = null,
+        clearTlsSha256Fingerprint: Boolean = false,
+    ) {
+        val trimmedHost = host.trim()
+        if (trimmedHost.isBlank() || port <= 0) return
+
+        context.dataStore.edit { preferences ->
+            val normalizedFingerprint = tlsSha256Fingerprint?.takeIf { it.isNotBlank() }
+            preferences[Keys.host] = trimmedHost
+            preferences[Keys.port] = port
+            macDisplayName?.trim()?.takeIf { it.isNotBlank() }?.let {
+                preferences[Keys.macDisplayName] = it
+            }
             if (normalizedFingerprint != null) {
                 preferences[Keys.tlsSha256Fingerprint] = normalizedFingerprint
             } else if (clearTlsSha256Fingerprint) {
@@ -215,6 +243,10 @@ open class AppConfigStore(private val context: Context) {
             preferences.remove(Keys.macReachabilityMessage)
             preferences.remove(Keys.tlsSha256Fingerprint)
             preferences.remove(Keys.pairedWifiSsid)
+            preferences[Keys.isCheckingMacOutboundFiles] = false
+            preferences[Keys.isReceivingMacOutboundFile] = false
+            preferences.remove(Keys.pendingMacOutboundFiles)
+            preferences.remove(Keys.macOutboundStatus)
         }
     }
 

@@ -151,12 +151,12 @@ private fun PairingTargetSwitchCard(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "配对新设备 / 切换连接",
+                        text = "切换或重新配对 Mac",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "在局域网内搜索其他 Mac 或手动添加",
+                        text = "搜索同一 Wi-Fi / 热点下的 Mac 或手动填写地址",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -326,12 +326,12 @@ private fun AutoDiscoveryCard(
                         modifier = Modifier.size(40.dp),
                     )
                     Text(
-                        text = "未发现任何局域网设备",
+                        text = "未发现附近的 Mac",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        text = "请确认电脑端应用已启动且接力服务正常运行",
+                        text = "请确认 Mac 端已打开，且与手机连接同一 Wi-Fi 或热点",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -493,12 +493,12 @@ private fun ManualConfigCardWithoutName(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "手动配置地址",
+                        text = "手动填写地址",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "适合无法自动搜索到 Mac 的特殊局域网环境",
+                        text = "自动发现不可用时，可直接填写 Mac 的局域网地址",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -23,8 +23,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class NotificationRelayService : NotificationListenerService() {
     private companion object {
@@ -37,11 +40,16 @@ class NotificationRelayService : NotificationListenerService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var appConfigStore: AppConfigStore
+    private lateinit var networkCallback: RelayNetworkCallback
+    private lateinit var endpointResolver: RelayMacEndpointResolver
     private lateinit var heartbeatCoordinator: RelayHeartbeatCoordinator
     private lateinit var payloadBuilder: NotificationRelayPayloadBuilder
     private lateinit var macOutboundFileCoordinator: MacOutboundFileCoordinator
     private lateinit var outboundSyncCoordinator: RelayWebSocketService
     private lateinit var relayApi: RelayApi
+    private val pendingFlushMutex = Mutex()
+    private val retryLock = Any()
+    @Volatile
     private var retryJob: Job? = null
     @Volatile
     private var cachedConfig: AppConfig? = null
@@ -53,8 +61,51 @@ class NotificationRelayService : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         appConfigStore = AppConfigStore(applicationContext)
+        networkCallback = RelayNetworkCallback(applicationContext)
+        networkCallback.register()
         relayApi = RelayApi(appConfigStore)
         payloadBuilder = NotificationRelayPayloadBuilder(applicationContext)
+        endpointResolver = RelayMacEndpointResolver(
+            discoveryRunner = NsdBackgroundMacDiscoveryRunner(
+                context = applicationContext,
+                scope = serviceScope,
+            ),
+            scope = serviceScope,
+            currentConfig = ::currentConfig,
+            updateDiscoveredEndpoint = { host, port, macDisplayName, tlsSha256Fingerprint ->
+                appConfigStore.updateDiscoveredMacEndpoint(
+                    host = host,
+                    port = port,
+                    macDisplayName = macDisplayName,
+                    tlsSha256Fingerprint = tlsSha256Fingerprint,
+                )
+            },
+            onEndpointResolved = { updatedConfig ->
+                cachedConfig = updatedConfig
+                val outcome = heartbeatCoordinator.sendAndUpdateStatus(updatedConfig, forceFlushPending = true)
+                if (outcome == HeartbeatOutcome.TemporaryFailure) {
+                    schedulePendingRetry()
+                }
+            },
+            verifyCandidateEndpoint = { config, candidate ->
+                val token = config.deviceToken?.takeIf { it.isNotBlank() } ?: return@RelayMacEndpointResolver false
+                relayApi.sendHeartbeat(
+                    host = candidate.host,
+                    port = candidate.port,
+                    deviceToken = token,
+                    deviceId = config.deviceId,
+                    networkType = if (networkCallback.networkStateFlow.value.isWifi) "wifi" else "hotspot",
+                ).isSuccess
+            },
+            onSameSubnetNetworkChanged = {
+                val outcome = heartbeatCoordinator.sendAndUpdateStatus(currentConfig(), forceFlushPending = true)
+                if (outcome == HeartbeatOutcome.TemporaryFailure) {
+                    endpointResolver.onHeartbeatTemporarilyFailed()
+                    schedulePendingRetry()
+                }
+            },
+            hasLiveLocalRoute = networkCallback::hasLiveLocalNetworkRoute,
+        )
         heartbeatCoordinator = RelayHeartbeatCoordinator(
             context = applicationContext,
             relayApi = relayApi,
@@ -62,10 +113,16 @@ class NotificationRelayService : NotificationListenerService() {
             scope = serviceScope,
             currentConfig = ::currentConfig,
             flushPendingNotificationsIfDue = ::flushPendingNotificationsIfDue,
+            onTemporaryFailure = endpointResolver::onHeartbeatTemporarilyFailed,
         )
         macOutboundFileCoordinator = MacOutboundFileCoordinator(
             client = RelayMacOutboundFileClient(relayApi),
-            saveDownloadedFile = MacOutboundFileReceiver(applicationContext)::save,
+            saveDownloadedFile = MacOutboundFileReceiver(
+                context = applicationContext,
+                onFileSaved = { saved ->
+                    MacReceivedItemNotifier.notifyFileReceived(applicationContext, saved)
+                },
+            )::save,
             configStore = appConfigStore,
             cacheDir = applicationContext.cacheDir,
             scope = serviceScope,
@@ -75,6 +132,7 @@ class NotificationRelayService : NotificationListenerService() {
             configStore = appConfigStore,
             macOutboundFileCoordinator = macOutboundFileCoordinator,
             scope = serviceScope,
+            sharedNetworkCallback = networkCallback,
         )
         RelayForegroundStatus.start(this)
         serviceScope.launch {
@@ -85,12 +143,21 @@ class NotificationRelayService : NotificationListenerService() {
                 RelayForegroundStatus.update(this@NotificationRelayService, config)
             }
         }
+        serviceScope.launch {
+            networkCallback.networkStateFlow
+                .distinctUntilChangedBy { "${it.hasLocalNetworkRoute}|${it.routeKey}" }
+                .collect { networkState ->
+                    endpointResolver.onNetworkStateChanged(networkState)
+                }
+        }
         heartbeatCoordinator.start()
         outboundSyncCoordinator.start()
     }
 
     override fun onDestroy() {
+        endpointResolver.stop()
         outboundSyncCoordinator.stop()
+        networkCallback.unregister()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -229,6 +296,7 @@ class NotificationRelayService : NotificationListenerService() {
                 runCatching {
                     appConfigStore.enqueuePendingNotification(payload.toPendingNotificationEvent())
                 }
+                endpointResolver.onHeartbeatTemporarilyFailed()
                 schedulePendingRetry()
             }
         }
@@ -237,11 +305,11 @@ class NotificationRelayService : NotificationListenerService() {
     private suspend fun flushPendingNotifications(
         config: AppConfig,
         deviceToken: String,
-    ): Boolean {
+    ): Boolean = pendingFlushMutex.withLock {
         val pendingEvents = appConfigStore.pendingNotificationEvents()
-        if (pendingEvents.isEmpty()) return true
-        if (!config.relayEnabled) return true
-        if (config.host.isBlank()) return false
+        if (pendingEvents.isEmpty()) return@withLock true
+        if (!config.relayEnabled) return@withLock true
+        if (config.host.isBlank()) return@withLock false
 
         for (event in pendingEvents) {
             val result = relayApi.sendNotificationEvent(
@@ -260,10 +328,10 @@ class NotificationRelayService : NotificationListenerService() {
                     val update = MacReachabilityPolicy.forRelayFailure(error, config.targetName)
                     appConfigStore.applyReachabilityUpdate(update)
                 }
-                return false
+                return@withLock false
             }
         }
-        return true
+        true
     }
 
     private suspend fun flushPendingNotificationsIfDue(
@@ -280,26 +348,28 @@ class NotificationRelayService : NotificationListenerService() {
     }
 
     private fun schedulePendingRetry() {
-        if (retryJob?.isActive == true) return
+        synchronized(retryLock) {
+            if (retryJob?.isActive == true) return
 
-        retryJob = serviceScope.launch retryLoop@{
-            delay(RETRY_INITIAL_DELAY_MILLIS)
+            retryJob = serviceScope.launch retryLoop@{
+                delay(RETRY_INITIAL_DELAY_MILLIS)
 
-            repeat(RETRY_MAX_ATTEMPTS) {
-                val config = currentConfig()
-                when (heartbeatCoordinator.sendAndUpdateStatus(config, forceFlushPending = true)) {
-                    HeartbeatOutcome.Ready,
-                    HeartbeatOutcome.PermanentFailure,
-                    HeartbeatOutcome.Skipped -> return@retryLoop
-                    HeartbeatOutcome.MacPaused,
-                    HeartbeatOutcome.TemporaryFailure -> delay(RETRY_INTERVAL_MILLIS)
+                repeat(RETRY_MAX_ATTEMPTS) {
+                    val config = currentConfig()
+                    when (heartbeatCoordinator.sendAndUpdateStatus(config, forceFlushPending = true)) {
+                        HeartbeatOutcome.Ready,
+                        HeartbeatOutcome.PermanentFailure,
+                        HeartbeatOutcome.Skipped -> return@retryLoop
+                        HeartbeatOutcome.MacPaused,
+                        HeartbeatOutcome.TemporaryFailure -> delay(RETRY_INTERVAL_MILLIS)
+                    }
                 }
-            }
 
-            appConfigStore.updateMacReachability(
-                MacReachabilityStatus.Unreachable,
-                "Mac 暂时不可达，后台会继续定期确认",
-            )
+                appConfigStore.updateMacReachability(
+                    MacReachabilityStatus.Unreachable,
+                    "Mac 暂时不可达，后台会继续定期确认",
+                )
+            }
         }
     }
 

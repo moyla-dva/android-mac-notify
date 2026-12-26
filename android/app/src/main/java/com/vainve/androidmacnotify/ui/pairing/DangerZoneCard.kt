@@ -56,13 +56,13 @@ internal fun DangerZoneCard(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "危险区域",
+                        text = "解除配对",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.error,
                     )
                     Text(
-                        text = "断开当前绑定连接",
+                        text = "取消与 $macDisplayName 的信任关系",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -70,7 +70,7 @@ internal fun DangerZoneCard(
             }
 
             Text(
-                text = "断开与 \"$macDisplayName\" 的连接后，手机将终止与其的长连接背景同步，并不再投递后续通知或接收文件。重新连接需启动新一轮的授权配对流程。",
+                text = "取消后将停止短信验证码与文件接力，下次使用需重新配对。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
             )
@@ -87,7 +87,7 @@ internal fun DangerZoneCard(
                 shape = RoundedCornerShape(10.dp),
             ) {
                 Text(
-                    text = "断开当前 Mac 连接",
+                    text = "忘记这台 Mac",
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold,
                 )

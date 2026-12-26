@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">Android Mac Notify</string>
-    <string name="notification_listener_label">Android Mac Notify Notification Relay</string>
-    <string name="tile_label">通知接力</string>
+    <string name="notification_listener_label">Android Mac Notify（短信验证码）</string>
+    <string name="tile_label">Mac 接力</string>
 </resources>

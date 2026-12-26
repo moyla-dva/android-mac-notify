@@ -15,17 +15,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.util.Collections
+import java.util.UUID
 
 class MacDiscoveryBrowser(
     context: Context,
     private val scope: CoroutineScope,
     private val discoveryApi: DiscoveryApi = DiscoveryApi(),
+    private val discoveryPort: Int = DEFAULT_DISCOVERY_PORT,
 ) {
     companion object {
         const val SERVICE_TYPE = "_amnotify._tcp."
+        const val DEFAULT_DISCOVERY_PORT = 38471
         private const val TAG = "MacDiscoveryBrowser"
     }
 
@@ -33,7 +34,9 @@ class MacDiscoveryBrowser(
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private val resolvingServices = Collections.synchronizedSet(mutableSetOf<String>())
     private var subnetScanJob: Job? = null
-    private val fastDiscoveryApi = DiscoveryApi(LocalNetworkClientHelper.createUnsafeClient(1))
+    private val fastDiscoveryApi = DiscoveryApi(DiscoveryApi.fastClient)
+    @Volatile
+    private var activeScanTag: String? = null
 
     fun start(
         onStatus: (String) -> Unit,
@@ -77,13 +80,15 @@ class MacDiscoveryBrowser(
         }
 
         discoveryListener = listener
+        val scanTag = "scan-${UUID.randomUUID()}"
+        activeScanTag = scanTag
         nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
 
         subnetScanJob = scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val localIps = getLocalIpAddresses()
-                    Log.e(TAG, "Local IPs for subnet scan: $localIps")
+                    val localIps = LocalLanInterfaceFilter.collectLocalLanIpv4Addresses()
+                    Log.d(TAG, "Local LAN IPs for subnet scan: $localIps")
                     val bases = localIps.mapNotNull { ip ->
                         val dot = ip.lastIndexOf('.')
                         if (dot != -1) {
@@ -104,7 +109,7 @@ class MacDiscoveryBrowser(
                         }
                     }
 
-                    Log.e(TAG, "Subnet scan targets count: ${targets.size}, bases: $bases")
+                    Log.d(TAG, "Subnet scan targets count: ${targets.size}, port=$discoveryPort")
                     val semaphore = Semaphore(30)
                     coroutineScope {
                         val jobs = targets.map { targetIp ->
@@ -112,16 +117,16 @@ class MacDiscoveryBrowser(
                                 if (!isActive) return@async
                                 semaphore.withPermit {
                                     if (!isActive) return@withPermit
-                                    fastDiscoveryApi.fetchDiscovery(targetIp, 38471)
+                                    fastDiscoveryApi.fetchDiscovery(targetIp, discoveryPort, requestTag = scanTag)
                                         .onSuccess { result ->
                                             if (isActive) {
-                                                Log.e(TAG, "Subnet scan SUCCESS: found ${result.macDisplayName} at $targetIp")
+                                                Log.i(TAG, "Subnet scan found ${result.macDisplayName} at $targetIp:$discoveryPort")
                                                 onDevice(result.copy(serviceName = ""))
                                             }
                                         }
                                         .onFailure { error ->
                                             if (isActive) {
-                                                Log.e(TAG, "Subnet scan FAILED for $targetIp: ${error.message} (${error.javaClass.simpleName})")
+                                                Log.v(TAG, "Subnet probe miss for $targetIp:$discoveryPort (${error.javaClass.simpleName})")
                                             }
                                         }
                                 }
@@ -131,7 +136,7 @@ class MacDiscoveryBrowser(
                     }
                 }
             }.onFailure { e ->
-                Log.e(TAG, "Subnet scan failed/canceled", e)
+                Log.d(TAG, "Subnet scan ended: ${e.message}")
             }
         }
     }
@@ -145,28 +150,11 @@ class MacDiscoveryBrowser(
         resolvingServices.clear()
         subnetScanJob?.cancel()
         subnetScanJob = null
-    }
-
-    private fun getLocalIpAddresses(): List<String> {
-        val ips = mutableListOf<String>()
-        runCatching {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
-            while (interfaces.hasMoreElements()) {
-                val iface = interfaces.nextElement()
-                if (iface.isLoopback || !iface.isUp) continue
-                val addresses = iface.inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val addr = addresses.nextElement()
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        val hostAddress = addr.hostAddress
-                        if (!hostAddress.isNullOrEmpty() && !hostAddress.startsWith("169.254")) {
-                            ips.add(hostAddress)
-                        }
-                    }
-                }
-            }
+        activeScanTag?.let { tag ->
+            fastDiscoveryApi.cancelTaggedCalls(tag)
+            discoveryApi.cancelTaggedCalls(tag)
         }
-        return ips
+        activeScanTag = null
     }
 
     private fun resolve(

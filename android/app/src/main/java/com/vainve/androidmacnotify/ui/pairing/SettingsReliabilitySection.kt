@@ -25,10 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.vainve.androidmacnotify.data.NotificationRelaySkipDiagnostic
 import com.vainve.androidmacnotify.ui.PairingUiState
-import java.text.DateFormat
-import java.util.Date
 
 private const val RELAY_SERVICE_ACTIVE_FRESH_MILLIS = 90_000L
 
@@ -105,40 +102,13 @@ internal fun ReliabilitySettingsSection(
                 ReliabilityRowItem(
                     icon = Icons.Default.BatteryChargingFull,
                     title = "后台运行白名单",
-                    status = if (systemReliability.batteryOptimizationIgnored) "无限制" else "建议放行",
+                    status = if (systemReliability.batteryOptimizationIgnored) "已放行" else "建议放行",
                     isReady = systemReliability.batteryOptimizationIgnored,
                     actionLabel = if (systemReliability.batteryOptimizationIgnored) null else "去放行",
                     onAction = onOpenBatteryOptimizationSettings,
                 )
-
-                uiState.latestNotificationSkipDiagnostic?.let { diagnostic ->
-                    Spacer(modifier = Modifier.height(2.dp))
-                    NotificationSkipDiagnosticView(diagnostic)
-                }
             }
         }
-    }
-}
-
-@Composable
-private fun NotificationSkipDiagnosticView(
-    diagnostic: NotificationRelaySkipDiagnostic,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = "最近跳过通知",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = diagnostic.displayText(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -223,7 +193,7 @@ private fun relayServiceDisplay(
     val elapsed = (now - lastActiveAt).coerceAtLeast(0L)
     return if (elapsed <= RELAY_SERVICE_ACTIVE_FRESH_MILLIS) {
         RelayServiceDisplay(
-            status = "活跃运行",
+            status = "运行中",
             isReady = true,
         )
     } else {
@@ -232,16 +202,4 @@ private fun relayServiceDisplay(
             isReady = false,
         )
     }
-}
-
-private fun NotificationRelaySkipDiagnostic.displayText(): String {
-    val keywordText = if (hasVerificationKeyword) "有关键词" else "无关键词"
-    val codeText = if (hasCodeToken) "有数字片段" else "无数字片段"
-    val categoryText = category?.takeIf { it.isNotBlank() } ?: "无类别"
-    val timeText = if (recordedAt > 0L) {
-        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(recordedAt))
-    } else {
-        "未知时间"
-    }
-    return "$timeText · $packageName · $reason · $categoryText · 标题$titleLength/正文$textLength/判断$decisionTextLength · $keywordText/$codeText"
 }

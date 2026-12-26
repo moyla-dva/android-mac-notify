@@ -1,47 +1,21 @@
 package com.vainve.androidmacnotify.ui
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.graphics.Color
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
+import com.vainve.androidmacnotify.ui.pairing.ConduitHomeScreen
 import com.vainve.androidmacnotify.ui.pairing.PairingSetupScreen
 import com.vainve.androidmacnotify.ui.pairing.SettingsScreen
-import com.vainve.androidmacnotify.ui.pairing.ShareDeliveryScreen
-
-private data class AppRoute(
-    val route: String,
-    val label: String,
-    val icon: ImageVector,
-) {
-    companion object {
-        val Relay = AppRoute("relay", "接力", Icons.Filled.PowerSettingsNew)
-        val ShareDelivery = AppRoute("share_delivery", "文件", Icons.AutoMirrored.Filled.InsertDriveFile)
-        val Settings = AppRoute("settings", "设置", Icons.Filled.Settings)
-        val tabs = listOf(Relay, ShareDelivery, Settings)
-    }
-}
 
 @Composable
 fun AndroidMacNotifyApp(
@@ -50,13 +24,13 @@ fun AndroidMacNotifyApp(
     onPendingShareIntentConsumed: () -> Unit,
     onHandleShareIntent: (Intent) -> Unit,
     onPickFilesRequested: () -> Unit,
+    onSendClipboardText: (String) -> Unit = {},
     onRetrySharedFileTransfer: () -> Unit,
-    onRetrySharedFileDeliveryRecord: (String) -> Unit,
-    onRemoveSharedFileDeliveryRecord: (String) -> Unit,
     onCancelSharedFileTransfer: () -> Unit,
     onDismissCompletedSharedFileTransfer: (String?) -> Unit,
     onRefreshMacOutboundFiles: () -> Unit,
     onReceiveAllMacOutboundFiles: () -> Unit,
+    onDismissMacOutboundStatus: () -> Unit = {},
     onHostChange: (String) -> Unit,
     onPortChange: (String) -> Unit,
     onDeviceDisplayNameChange: (String) -> Unit,
@@ -71,114 +45,58 @@ fun AndroidMacNotifyApp(
     onRequestPostNotificationsPermission: () -> Unit,
     onOpenBatteryOptimizationSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    navController: NavHostController = rememberNavController(),
 ) {
+    var showUnpairedManualSettings by remember { mutableStateOf(false) }
+
     LaunchedEffect(pendingShareIntent) {
         val intent = pendingShareIntent ?: return@LaunchedEffect
-        val isShareIntent = intent.action == Intent.ACTION_SEND ||
-            intent.action == Intent.ACTION_SEND_MULTIPLE
-
         onHandleShareIntent(intent)
         onPendingShareIntentConsumed()
+    }
 
-        if (isShareIntent) {
-            navController.navigate(AppRoute.ShareDelivery.route) {
-                launchSingleTop = true
-            }
+    LaunchedEffect(uiState.isPaired) {
+        if (uiState.isPaired) {
+            showUnpairedManualSettings = false
         }
     }
 
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStackEntry?.destination?.route
-    val selectedTabRoute = currentRoute
+    BackHandler(enabled = !uiState.isPaired && showUnpairedManualSettings) {
+        showUnpairedManualSettings = false
+    }
 
-    Scaffold(
+    Surface(
         modifier = modifier.fillMaxSize(),
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ) {
-                AppRoute.tabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTabRoute == tab.route,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(AppRoute.Relay.route) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(imageVector = tab.icon, contentDescription = null)
-                        },
-                        label = {
-                            Text(tab.label)
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = AppRoute.Relay.route,
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            composable(AppRoute.Relay.route) {
-                PairingSetupScreen(
+        color = Color(0xFF0B0C0E),
+    ) {
+        when {
+            uiState.isPaired -> {
+                ConduitHomeScreen(
                     uiState = uiState,
-                    onRegister = onRegister,
                     onSetRelayEnabled = onSetRelayEnabled,
                     onRefreshConnectionStatus = onRefreshConnectionStatus,
-                    onRefreshDiscovery = onRefreshDiscovery,
-                    onSelectDiscoveredDevice = onSelectDiscoveredDevice,
-                    onOpenSettings = {
-                        navController.navigate(AppRoute.Settings.route) {
-                            popUpTo(AppRoute.Relay.route) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                )
-            }
-
-            composable(AppRoute.ShareDelivery.route) {
-                ShareDeliveryScreen(
-                    uiState = uiState,
-                    onSetRelayEnabled = onSetRelayEnabled,
                     onPickFilesRequested = onPickFilesRequested,
+                    onSendClipboardText = onSendClipboardText,
                     onRetrySharedFileTransfer = onRetrySharedFileTransfer,
-                    onRetrySharedFileDeliveryRecord = onRetrySharedFileDeliveryRecord,
-                    onRemoveSharedFileDeliveryRecord = onRemoveSharedFileDeliveryRecord,
                     onCancelSharedFileTransfer = onCancelSharedFileTransfer,
                     onDismissCompletedSharedFileTransfer = onDismissCompletedSharedFileTransfer,
                     onRefreshMacOutboundFiles = onRefreshMacOutboundFiles,
                     onReceiveAllMacOutboundFiles = onReceiveAllMacOutboundFiles,
-                    onOpenSettings = {
-                        navController.navigate(AppRoute.Settings.route) {
-                            popUpTo(AppRoute.Relay.route) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    onBack = null,
+                    onDismissMacOutboundStatus = onDismissMacOutboundStatus,
+                    onHostChange = onHostChange,
+                    onPortChange = onPortChange,
+                    onDeviceDisplayNameChange = onDeviceDisplayNameChange,
+                    onSaveDraft = onSaveDraft,
+                    onRegister = onRegister,
+                    onForgetMacRegistration = onForgetMacRegistration,
+                    onRefreshDiscovery = onRefreshDiscovery,
+                    onSelectDiscoveredDevice = onSelectDiscoveredDevice,
+                    onOpenNotificationAccess = onOpenNotificationAccess,
+                    onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
+                    onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
                 )
             }
 
-            composable(AppRoute.Settings.route) {
+            showUnpairedManualSettings -> {
                 SettingsScreen(
                     uiState = uiState,
                     onHostChange = onHostChange,
@@ -193,6 +111,18 @@ fun AndroidMacNotifyApp(
                     onOpenNotificationAccess = onOpenNotificationAccess,
                     onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
                     onOpenBatteryOptimizationSettings = onOpenBatteryOptimizationSettings,
+                )
+            }
+
+            else -> {
+                PairingSetupScreen(
+                    uiState = uiState,
+                    onRegister = onRegister,
+                    onSetRelayEnabled = onSetRelayEnabled,
+                    onRefreshConnectionStatus = onRefreshConnectionStatus,
+                    onRefreshDiscovery = onRefreshDiscovery,
+                    onSelectDiscoveredDevice = onSelectDiscoveredDevice,
+                    onOpenSettings = { showUnpairedManualSettings = true },
                 )
             }
         }

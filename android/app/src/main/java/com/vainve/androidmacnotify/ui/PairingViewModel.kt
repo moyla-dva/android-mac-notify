@@ -24,6 +24,8 @@ import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileReceiver
 import com.vainve.androidmacnotify.ui.transfer.RelayMacOutboundFileClient
 import com.vainve.androidmacnotify.ui.transfer.SharedFileDeliveryCoordinator
 import com.vainve.androidmacnotify.ui.transfer.SharedFileTransferManager
+import com.vainve.androidmacnotify.ui.transfer.SharedTextDeliveryCoordinator
+import com.vainve.androidmacnotify.ui.transfer.SharedTextIntentExtractor
 import com.vainve.androidmacnotify.ui.transfer.updateFileTransfer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,9 +63,22 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         onRecordDelivery = ::recordSharedFileDelivery,
         onMacReachabilityChanged = ::recordMacReachability,
     )
+    private val sharedTextDeliveryCoordinator = SharedTextDeliveryCoordinator(
+        relayApi = relayApi,
+        scope = viewModelScope,
+        readState = { _uiState.value },
+        updateState = ::updateUiState,
+        targetName = ::targetName,
+        onMacReachabilityChanged = ::recordMacReachability,
+    )
     private val macOutboundFileCoordinator = MacOutboundFileCoordinator(
         client = RelayMacOutboundFileClient(relayApi),
-        saveDownloadedFile = MacOutboundFileReceiver(application)::save,
+        saveDownloadedFile = MacOutboundFileReceiver(
+            context = application,
+            onFileSaved = { saved ->
+                com.vainve.androidmacnotify.notify.MacReceivedItemNotifier.notifyFileReceived(application, saved)
+            },
+        )::save,
         configStore = configStore,
         cacheDir = application.cacheDir,
         scope = viewModelScope,
@@ -229,14 +244,36 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun handleShareIntent(intent: Intent) {
+        val hasStreamFiles = intent.hasExtra(Intent.EXTRA_STREAM) ||
+            (intent.clipData?.let { clip ->
+                (0 until clip.itemCount).any { clip.getItemAt(it)?.uri != null }
+            } == true)
+
+        if (!hasStreamFiles) {
+            val sharedText = SharedTextIntentExtractor.extract(intent)
+            if (sharedText != null) {
+                sharedTextDeliveryCoordinator.handleSharedText(sharedText)
+                return
+            }
+        }
+
+        sharedTextDeliveryCoordinator.clearLastFailedText()
         sharedFileDeliveryCoordinator.handleShareIntent(intent)
     }
 
     fun handleSelectedFiles(uris: List<Uri>) {
+        sharedTextDeliveryCoordinator.clearLastFailedText()
         sharedFileDeliveryCoordinator.handleSelectedFiles(uris)
     }
 
+    fun sendSharedText(text: String) {
+        sharedTextDeliveryCoordinator.handleSharedText(text)
+    }
+
     fun retrySharedFileTransfer() {
+        if (sharedTextDeliveryCoordinator.retryLastFailedText()) {
+            return
+        }
         sharedFileDeliveryCoordinator.retrySharedFileTransfer()
     }
 
@@ -263,6 +300,10 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
 
     fun receiveAllMacOutboundFiles() {
         macOutboundFileCoordinator.receiveAll()
+    }
+
+    fun dismissMacOutboundStatus() {
+        macOutboundFileCoordinator.dismissStatus()
     }
 
     fun dismissCompletedSharedFileTransfer(transferId: String?) {
@@ -303,6 +344,7 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.applyConfigProjection(projection) }
         deviceDiscoveryCoordinator.updateDiscoveredDeviceList()
         sharedFileDeliveryCoordinator.markConfigLoaded()
+        sharedTextDeliveryCoordinator.markConfigLoaded()
     }
 
     private fun applyRegistration(result: PairRegistrationResult) {

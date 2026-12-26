@@ -1,6 +1,6 @@
 package com.vainve.androidmacnotify.notify
 
-import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.network.LocalLanInterfaceFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,22 +15,20 @@ class RelayWebSocketServiceTest {
         port: Int = 38471,
         deviceToken: String? = "valid-token",
         relayEnabled: Boolean = true,
-        reachabilityStatus: MacReachabilityStatus = MacReachabilityStatus.Reachable,
+        isAuthFailed: Boolean = false,
         tlsSha256Fingerprint: String? = null,
         isWifi: Boolean = true,
-        currentSsid: String? = "HomeWifi",
-        pairedWifiSsid: String? = "HomeWifi"
+        hasLocalNetworkRoute: Boolean = isWifi,
     ): RelayWebSocketConnectionConfig {
         return RelayWebSocketConnectionConfig(
             host = host,
             port = port,
             deviceToken = deviceToken,
             relayEnabled = relayEnabled,
-            reachabilityStatus = reachabilityStatus,
+            isAuthFailed = isAuthFailed,
             tlsSha256Fingerprint = tlsSha256Fingerprint,
             isWifi = isWifi,
-            currentSsid = currentSsid,
-            pairedWifiSsid = pairedWifiSsid
+            hasLocalNetworkRoute = hasLocalNetworkRoute,
         )
     }
 
@@ -68,33 +66,41 @@ class RelayWebSocketServiceTest {
 
     @Test
     fun shouldConnect_whenMacReachabilityAuthFailed_returnsFalse() {
-        val config = createBaseConfig(reachabilityStatus = MacReachabilityStatus.AuthFailed)
+        val config = createBaseConfig(isAuthFailed = true)
         assertFalse(config.shouldConnect())
     }
 
     @Test
-    fun shouldConnect_whenNotOnWifi_returnsFalse() {
-        val config = createBaseConfig(isWifi = false)
+    fun shouldConnect_whenNotOnWifiAndNoLocalRoute_returnsFalse() {
+        val config = createBaseConfig(isWifi = false, hasLocalNetworkRoute = false)
         assertFalse(config.shouldConnect())
     }
 
     @Test
-    fun shouldConnect_whenSsidMismatch_returnsFalse() {
-        val config = createBaseConfig(currentSsid = "OfficeWifi", pairedWifiSsid = "HomeWifi")
-        assertFalse(config.shouldConnect())
-    }
-
-    @Test
-    fun shouldConnect_whenPairedSsidIsNull_returnsTrueEvenIfCurrentSsidIsNull() {
-        val config = createBaseConfig(currentSsid = null, pairedWifiSsid = null)
+    fun shouldConnect_whenHotspotLocalRouteAvailableWithoutWifi_returnsTrue() {
+        val config = createBaseConfig(
+            isWifi = false,
+            hasLocalNetworkRoute = true,
+        )
         assertTrue(config.shouldConnect())
     }
 
     @Test
-    fun shouldConnect_whenPairedSsidIsNotNullButCurrentSsidIsNull_returnsTrueAsFallback() {
-        // Safe fallback in case of location permissions not granted yet, so user is not blocked
-        val config = createBaseConfig(currentSsid = null, pairedWifiSsid = "HomeWifi")
-        assertTrue(config.shouldConnect())
+    fun localLanInterfaceFilter_allowsWifiAndHotspotAndRejectsCellularAndVpn() {
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("wlan0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("swlan0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("ap0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("softap0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("rndis0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("eth0"))
+
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("rmnet_data0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("ccmni0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("pdp0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("tun0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("wg0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("ppp0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("lo"))
     }
 
     @Test
@@ -143,9 +149,34 @@ class RelayWebSocketEventCodecTest {
     }
 
     @Test
-    fun decode_preservesEventData() {
+    fun decode_preservesEventDataAndHandlesJsonNull() {
         val event = RelayWebSocketEventCodec.decode("""{"event":"outbox_changed","data":"abc"}""")
-
         assertEquals(RelayWebSocketEvent("outbox_changed", "abc"), event)
+
+        val nullDataEvent = RelayWebSocketEventCodec.decode("""{"event":"shared_text","data":null}""")
+        assertEquals(RelayWebSocketEvent("shared_text", null), nullDataEvent)
+        assertEquals(null, RelayWebSocketEventCodec.extractSharedText("""{"event":"shared_text","data":null}"""))
+    }
+
+    @Test
+    fun extractSharedText_returnsTrimmedPayloadForSharedTextEvent() {
+        val payload = """{"event":"shared_text","data":"  https://example.com/demo  "}"""
+
+        assertEquals("https://example.com/demo", RelayWebSocketEventCodec.extractSharedText(payload))
+        assertEquals(null, RelayWebSocketEventCodec.extractSharedText("""{"event":"outbox_changed","data":"hi"}"""))
+        assertEquals(null, RelayWebSocketEventCodec.extractSharedText("""{"event":"shared_text","data":"   "}"""))
+    }
+
+    @Test
+    fun extractFirstUrl_handlesFullAndWwwLinks() {
+        assertEquals(
+            "https://www.xiaohongshu.com/explore/abc123",
+            MacReceivedItemNotifier.extractFirstUrl("看看这篇笔记 https://www.xiaohongshu.com/explore/abc123，很有意思")
+        )
+        assertEquals(
+            "https://www.apple.com",
+            MacReceivedItemNotifier.extractFirstUrl("打开 www.apple.com。")
+        )
+        assertEquals(null, MacReceivedItemNotifier.extractFirstUrl("微信号: alice_dev"))
     }
 }

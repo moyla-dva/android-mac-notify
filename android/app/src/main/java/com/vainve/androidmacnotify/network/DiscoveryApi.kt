@@ -16,17 +16,24 @@ data class MacDiscoveryResult(
 )
 
 class DiscoveryApi(
-    private val client: OkHttpClient = LocalNetworkClientHelper.createUnsafeClient(2),
+    private val client: OkHttpClient = defaultClient,
 ) {
+    companion object {
+        val defaultClient: OkHttpClient by lazy { LocalNetworkClientHelper.createUnsafeClient(2) }
+        val fastClient: OkHttpClient by lazy { LocalNetworkClientHelper.createUnsafeClient(1) }
+    }
+
     fun fetchDiscovery(
         host: String,
         port: Int,
+        requestTag: Any? = null,
     ): Result<MacDiscoveryResult> {
         val httpAttempt = runCatching {
             fetchDiscoveryFromUrl(
                 url = localHttpUrl(host, port, "/api/v1/discovery", tlsSha256Fingerprint = null),
                 host = host,
                 port = port,
+                requestTag = requestTag,
             )
         }
         if (httpAttempt.isSuccess) return httpAttempt
@@ -36,9 +43,19 @@ class DiscoveryApi(
                 url = localHttpUrl(host, port, "/api/v1/discovery", tlsSha256Fingerprint = "tls"),
                 host = host,
                 port = port,
+                requestTag = requestTag,
             )
         }.recoverCatching {
             throw httpAttempt.exceptionOrNull() ?: it
+        }
+    }
+
+    fun cancelTaggedCalls(requestTag: Any) {
+        for (call in client.dispatcher.queuedCalls()) {
+            if (call.request().tag() == requestTag) call.cancel()
+        }
+        for (call in client.dispatcher.runningCalls()) {
+            if (call.request().tag() == requestTag) call.cancel()
         }
     }
 
@@ -46,11 +63,15 @@ class DiscoveryApi(
         url: String,
         host: String,
         port: Int,
+        requestTag: Any? = null,
     ): MacDiscoveryResult {
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url(url)
             .get()
-            .build()
+        if (requestTag != null) {
+            requestBuilder.tag(requestTag)
+        }
+        val request = requestBuilder.build()
 
         return client.newCall(request).execute().use { response ->
             val responseBody = response.body?.string().orEmpty()
@@ -66,7 +87,11 @@ class DiscoveryApi(
                 macDisplayName = json.getString("macDisplayName"),
                 host = host,
                 port = json.optInt("port", port),
-                tlsSha256Fingerprint = json.optString("tlsSha256Fingerprint").ifBlank { null },
+                tlsSha256Fingerprint = if (json.has("tlsSha256Fingerprint") && !json.isNull("tlsSha256Fingerprint")) {
+                    json.optString("tlsSha256Fingerprint").ifBlank { null }
+                } else {
+                    null
+                },
             )
         }
     }

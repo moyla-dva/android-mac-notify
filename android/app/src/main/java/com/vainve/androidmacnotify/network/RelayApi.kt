@@ -44,6 +44,18 @@ data class SharedFileRelayResponse(
     val size: Long,
 )
 
+data class SharedTextRelayPayload(
+    val deviceId: String,
+    val shareId: String,
+    val text: String,
+    val sharedAt: Long,
+)
+
+data class SharedTextRelayResponse(
+    val accepted: Boolean,
+    val shareId: String,
+)
+
 data class MacOutboundFile(
     val id: String,
     val fileName: String,
@@ -161,6 +173,15 @@ class RelayApi(
         payload: SharedFileRelayPayload,
     ): Result<SharedFileRelayResponse> {
         return shareApi.sendSharedFile(host, port, deviceToken, payload)
+    }
+
+    fun sendSharedText(
+        host: String,
+        port: Int,
+        deviceToken: String,
+        payload: SharedTextRelayPayload,
+    ): Result<SharedTextRelayResponse> {
+        return shareApi.sendSharedText(host, port, deviceToken, payload)
     }
 
     fun listMacOutboundFiles(

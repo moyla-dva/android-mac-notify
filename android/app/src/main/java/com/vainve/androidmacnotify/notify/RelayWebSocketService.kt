@@ -3,6 +3,7 @@ package com.vainve.androidmacnotify.notify
 import android.content.Context
 import android.util.Log
 import com.vainve.androidmacnotify.data.AppConfigStore
+import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.network.LocalNetworkClientHelper
 import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileCoordinator
 import kotlinx.coroutines.*
@@ -16,6 +17,7 @@ internal class RelayWebSocketService(
     private val configStore: AppConfigStore,
     private val macOutboundFileCoordinator: MacOutboundFileCoordinator,
     private val scope: CoroutineScope,
+    private val sharedNetworkCallback: RelayNetworkCallback? = null,
 ) {
     private companion object {
         const val TAG = "RelayWebSocketService"
@@ -25,12 +27,19 @@ internal class RelayWebSocketService(
 
     private var connectionJob: Job? = null
     private var configJob: Job? = null
+    @Volatile
     private var webSocket: WebSocket? = null
-    private val networkCallback = RelayNetworkCallback(context)
+    private val ownedNetworkCallback: RelayNetworkCallback? = if (sharedNetworkCallback == null) {
+        RelayNetworkCallback(context)
+    } else {
+        null
+    }
+    private val networkCallback: RelayNetworkCallback
+        get() = sharedNetworkCallback ?: ownedNetworkCallback!!
 
     fun start() {
         if (configJob?.isActive == true) return
-        networkCallback.register()
+        ownedNetworkCallback?.register()
         configJob = scope.launch {
             combine(
                 configStore.configFlow,
@@ -41,11 +50,11 @@ internal class RelayWebSocketService(
                     port = config.port,
                     deviceToken = config.deviceToken,
                     relayEnabled = config.relayEnabled,
-                    reachabilityStatus = config.macReachabilityStatus,
+                    isAuthFailed = config.macReachabilityStatus == MacReachabilityStatus.AuthFailed,
                     tlsSha256Fingerprint = config.tlsSha256Fingerprint,
                     isWifi = networkState.isWifi,
-                    currentSsid = networkState.wifiSsid,
-                    pairedWifiSsid = config.pairedWifiSsid
+                    hasLocalNetworkRoute = networkState.hasLocalNetworkRoute,
+                    networkRouteKey = networkState.routeKey,
                 )
             }
             .distinctUntilChanged()
@@ -62,66 +71,81 @@ internal class RelayWebSocketService(
         configJob?.cancel()
         configJob = null
         stopActiveConnection()
-        networkCallback.unregister()
+        ownedNetworkCallback?.unregister()
     }
 
     private fun startConnectionLoop(wsConfig: RelayWebSocketConnectionConfig) {
         connectionJob = scope.launch(Dispatchers.IO) {
+            val client = LocalNetworkClientHelper.createPinnedWebSocketClient(wsConfig.tlsSha256Fingerprint)
             var backoffMs = MIN_BACKOFF_MS
-            while (isActive) {
-                val client = LocalNetworkClientHelper.createPinnedWebSocketClient(wsConfig.tlsSha256Fingerprint)
-                val url = wsConfig.webSocketUrl()
-                Log.d(TAG, "Connecting to WebSocket: $url")
+            var currentSocket: WebSocket? = null
+            try {
+                while (isActive) {
+                    val url = wsConfig.webSocketUrl()
+                    Log.d(TAG, "Connecting to WebSocket: $url")
 
-                val request = Request.Builder()
-                    .url(url)
-                    .header("Authorization", "Bearer ${wsConfig.deviceToken}")
-                    .build()
+                    val request = Request.Builder()
+                        .url(url)
+                        .header("Authorization", "Bearer ${wsConfig.deviceToken}")
+                        .build()
 
-                val connectionLatch = CompletableDeferred<Unit>()
+                    val connectionLatch = CompletableDeferred<Unit>()
 
-                val listener = object : WebSocketListener() {
-                    override fun onOpen(webSocket: WebSocket, response: Response) {
-                        Log.i(TAG, "WebSocket connection opened successfully")
-                        backoffMs = MIN_BACKOFF_MS
-                        syncMacOutboundFiles()
-                    }
-
-                    override fun onMessage(webSocket: WebSocket, text: String) {
-                        Log.d(TAG, "WebSocket text message received: $text")
-                        if (RelayWebSocketEventCodec.shouldSyncOutbox(text)) {
-                            Log.d(TAG, "WebSocket event: outbox_changed, triggering sync")
+                    val listener = object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            Log.i(TAG, "WebSocket connection opened successfully")
+                            backoffMs = MIN_BACKOFF_MS
                             syncMacOutboundFiles()
+                        }
+
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            val decoded = RelayWebSocketEventCodec.decode(text)
+                            Log.d(TAG, "WebSocket event received: ${decoded?.event ?: "unknown"} (${text.length} chars)")
+                            if (decoded?.event == RelayWebSocketEventCodec.OUTBOX_CHANGED) {
+                                syncMacOutboundFiles()
+                            } else {
+                                RelayWebSocketEventCodec.extractSharedText(text)?.let { sharedText ->
+                                    MacReceivedItemNotifier.notifySharedTextReceived(context, sharedText)
+                                }
+                            }
+                        }
+
+                        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                            Log.w(TAG, "WebSocket closed: $code / $reason")
+                            connectionLatch.complete(Unit)
+                        }
+
+                        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                            Log.w(TAG, "WebSocket failure: ${t.message}")
+                            connectionLatch.complete(Unit)
                         }
                     }
 
-                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                        Log.w(TAG, "WebSocket closed: $code / $reason")
-                        connectionLatch.complete(Unit)
-                    }
+                    currentSocket = client.newWebSocket(request, listener)
+                    webSocket = currentSocket
 
-                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                        Log.w(TAG, "WebSocket failure: ${t.message}", t)
-                        connectionLatch.complete(Unit)
-                    }
+                    // Wait until the connection closes or is failed
+                    connectionLatch.await()
+
+                    if (!isActive) break
+
+                    Log.d(TAG, "Reconnecting WebSocket in ${backoffMs}ms")
+                    delay(backoffMs)
+                    backoffMs = (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
                 }
-
-                webSocket = client.newWebSocket(request, listener)
-
-                // Wait until the connection closes or is failed
-                connectionLatch.await()
-
-                if (!isActive) break
-
-                Log.d(TAG, "Reconnecting WebSocket in ${backoffMs}ms")
-                delay(backoffMs)
-                backoffMs = (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
+            } finally {
+                currentSocket?.cancel()
+                if (webSocket === currentSocket) {
+                    webSocket = null
+                }
+                client.dispatcher.executorService.shutdown()
+                client.connectionPool.evictAll()
             }
         }
     }
 
     private fun stopActiveConnection() {
-        webSocket?.close(1000, "Service stopped or configuration changed")
+        webSocket?.cancel()
         webSocket = null
         connectionJob?.cancel()
         connectionJob = null

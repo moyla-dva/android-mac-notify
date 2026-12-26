@@ -20,6 +20,18 @@ class AndroidNotificationRelayGateTest {
     }
 
     @Test
+    fun smsVerificationCodeTouchingChineseKeywordMustRelay() {
+        val decision = decide(
+            packageName = "com.android.mms",
+            title = "10691039870000000112",
+            text = "...登录，验证码727520，切勿将验证码泄露于他人，本条验证码有效期15分钟。",
+        )
+
+        assertTrue(decision.shouldRelay)
+        assertEquals(AndroidNotificationRelayDecisionReason.RelayActionSignal, decision.reason)
+    }
+
+    @Test
     fun smsVerificationKeywordWithoutCodeDoesNotRelay() {
         val input = input(
             packageName = "com.android.mms",
@@ -48,170 +60,48 @@ class AndroidNotificationRelayGateTest {
     }
 
     @Test
-    fun ordinaryImWithoutHandoffSignalRelays() {
-        val decision = decide(
-            packageName = "org.telegram.messenger",
-            title = "朋友",
-            text = "今天晚上吃饭吗",
+    fun nonVerificationNotificationsDoNotRelay() {
+        val cases = listOf(
+            input("org.telegram.messenger", "朋友", "今天晚上吃饭吗"),
+            input("com.tencent.mm", "朋友", "资料在 https://example.com/doc 这里"),
+            input("com.sankuai.meituan.takeoutnew", "美团外卖", "骑手正在配送，预计 10 分钟送达。"),
+            input("com.taobao.taobao", "五一特惠限时立省", "会员福利大放送，领券低至 7.9 元。"),
+            input("com.xingin.xhs", "小红书", "开始用 Codex 辅助开发后，我写代码的方式"),
+            input("com.example.bank", "服务提醒", "请查看新的账户消息。"),
+            input("com.example.docs", "文档链接", "打开 https://example.com/code/123456 继续处理。"),
         )
 
-        assertTrue(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.RelaxedCategoryRelay, decision.reason)
+        for (caseInput in cases) {
+            val decision = AndroidNotificationRelayGate.decide(caseInput)
+            assertFalse("Expected no relay for ${caseInput.packageName}", decision.shouldRelay)
+            assertEquals(AndroidNotificationRelayDecisionReason.NoExecutableRelayAction, decision.reason)
+        }
     }
 
     @Test
-    fun weChatWithoutActionSignalDoesNotRelay() {
-        val decision = decide(
-            packageName = "com.tencent.mm",
-            title = "朋友",
-            text = "今天晚上吃饭吗",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.NativeMacDuplicate, decision.reason)
-    }
-
-    @Test
-    fun weChatWithLinkDoesNotRelay() {
-        val decision = decide(
-            packageName = "com.tencent.mm",
-            title = "朋友",
-            text = "资料在 https://example.com/doc 这里",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.NativeMacDuplicate, decision.reason)
-    }
-
-    @Test
-    fun weChatVerificationCodeStillRelays() {
-        val decision = decide(
-            packageName = "com.tencent.mm",
-            title = "微信安全中心",
-            text = "验证码 846213，用于登录确认。",
-        )
-
-        assertTrue(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.RelayActionSignal, decision.reason)
-    }
-
-    @Test
-    fun foodDeliveryStatusRelays() {
-        val decision = decide(
-            packageName = "com.sankuai.meituan.takeoutnew",
-            title = "美团外卖",
-            text = "骑手正在配送，预计 10 分钟送达。",
-        )
-
-        assertTrue(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.RelaxedCategoryRelay, decision.reason)
-    }
-
-    @Test
-    fun highConfidenceMarketingDoesNotRelay() {
-        val decision = decide(
-            packageName = "com.taobao.taobao",
-            title = "五一特惠限时立省",
-            text = "会员福利大放送，领券低至 7.9 元。",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.HighConfidenceNoise, decision.reason)
-    }
-
-    @Test
-    fun lowValueFeedNotificationsDoNotRelayWithoutActionSignal() {
-        val xhs = decide(
-            packageName = "com.xingin.xhs",
-            title = "小红书",
-            text = "开始用 Codex 辅助开发后，我写代码的方式",
-        )
-        val bilibili = decide(
-            packageName = "tv.danmaku.bili",
-            title = "兰兮香事 [你的关注]",
-            text = "发了视频：难道就因为我不红，就可以随意盗用我的视频？",
-        )
-
-        assertFalse(xhs.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.HighConfidenceNoise, xhs.reason)
-        assertFalse(bilibili.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.HighConfidenceNoise, bilibili.reason)
-    }
-
-    @Test
-    fun commerceMarketingNotificationsDoNotRelayWithoutStatusSignal() {
-        val alipay = decide(
-            packageName = "com.eg.android.AlipayGphone",
-            title = "稳健储蓄新选择",
-            text = "年领比例5.21%，收益写入合同，100%保证领取",
-        )
-        val jd = decide(
-            packageName = "com.jingdong.app.mall",
-            title = "福利集结",
-            text = "狂欢开启，超多福利，点击领取~",
-        )
-
-        assertFalse(alipay.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.HighConfidenceNoise, alipay.reason)
-        assertFalse(jd.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.HighConfidenceNoise, jd.reason)
-    }
-
-    @Test
-    fun ongoingOrProgressSystemStateDoesNotRelay() {
+    fun ongoingNotificationNeverRelaysEvenWithCode() {
         val ongoing = decide(
-            packageName = "com.example.music",
-            title = "正在播放",
-            text = "歌曲名",
-            isOngoing = true,
-        )
-        val progress = decide(
-            packageName = "com.android.providers.downloads",
-            title = "下载中",
-            text = "已下载 32%",
+            packageName = "com.android.mms",
+            title = "同步中",
+            text = "验证码 123456",
             category = Notification.CATEGORY_PROGRESS,
+            isOngoing = true,
         )
 
         assertFalse(ongoing.shouldRelay)
         assertEquals(AndroidNotificationRelayDecisionReason.OngoingSystemState, ongoing.reason)
-        assertFalse(progress.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.SystemNoise, progress.reason)
     }
 
     @Test
-    fun unknownNonActionNotificationDoesNotRelay() {
+    fun emptyNotificationDoesNotRelay() {
         val decision = decide(
-            packageName = "com.example.bank",
-            title = "服务提醒",
-            text = "请查看新的账户消息。",
+            packageName = "com.android.mms",
+            title = "   ",
+            text = "",
         )
 
         assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.NoExecutableRelayAction, decision.reason)
-    }
-
-    @Test
-    fun lowValueFeedLinkDoesNotRelay() {
-        val decision = decide(
-            packageName = "tv.danmaku.bili",
-            title = "你关注的人发了视频",
-            text = "https://www.bilibili.com/video/example",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.HighConfidenceNoise, decision.reason)
-    }
-
-    @Test
-    fun unknownLinkDoesNotRelay() {
-        val decision = decide(
-            packageName = "com.example.docs",
-            title = "文档链接",
-            text = "打开 https://example.com/docs 继续处理。",
-        )
-
-        assertFalse(decision.shouldRelay)
-        assertEquals(AndroidNotificationRelayDecisionReason.NoExecutableRelayAction, decision.reason)
+        assertEquals(AndroidNotificationRelayDecisionReason.EmptyContent, decision.reason)
     }
 
     private fun decide(

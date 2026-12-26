@@ -67,13 +67,13 @@ class MainActivity : ComponentActivity() {
                     onPickFilesRequested = {
                         filePickerLauncher.launch(arrayOf("*/*"))
                     },
+                    onSendClipboardText = pairingViewModel::sendSharedText,
                     onRetrySharedFileTransfer = pairingViewModel::retrySharedFileTransfer,
-                    onRetrySharedFileDeliveryRecord = pairingViewModel::retrySharedFileDeliveryRecord,
-                    onRemoveSharedFileDeliveryRecord = pairingViewModel::removeSharedFileDeliveryRecord,
                     onCancelSharedFileTransfer = pairingViewModel::cancelSharedFileTransfer,
                     onDismissCompletedSharedFileTransfer = pairingViewModel::dismissCompletedSharedFileTransfer,
                     onRefreshMacOutboundFiles = pairingViewModel::refreshMacOutboundFiles,
                     onReceiveAllMacOutboundFiles = pairingViewModel::receiveAllMacOutboundFiles,
+                    onDismissMacOutboundStatus = pairingViewModel::dismissMacOutboundStatus,
                     onHostChange = pairingViewModel::updateHost,
                     onPortChange = pairingViewModel::updatePort,
                     onDeviceDisplayNameChange = pairingViewModel::updateDeviceDisplayName,

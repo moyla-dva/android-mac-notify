@@ -28,6 +28,7 @@ internal class RelayHeartbeatCoordinator(
     private val scope: CoroutineScope,
     private val currentConfig: suspend () -> AppConfig,
     private val flushPendingNotificationsIfDue: suspend (AppConfig, String, Boolean) -> Boolean,
+    private val onTemporaryFailure: () -> Unit = {},
 ) {
     private companion object {
         const val HEARTBEAT_INTERVAL_MILLIS = 30_000L
@@ -43,6 +44,9 @@ internal class RelayHeartbeatCoordinator(
             delay(2_000L)
             while (true) {
                 val outcome = sendAndUpdateStatus(currentConfig(), forceFlushPending = false)
+                if (outcome == HeartbeatOutcome.TemporaryFailure) {
+                    onTemporaryFailure()
+                }
                 delay(nextHeartbeatDelay(outcome))
             }
         }

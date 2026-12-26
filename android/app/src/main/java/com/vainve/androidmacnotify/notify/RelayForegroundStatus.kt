@@ -76,7 +76,7 @@ object RelayForegroundStatus {
 
         val title = when {
             config == null || config.deviceToken.isNullOrBlank() || config.host.isBlank() -> {
-                "接力服务待命中"
+                "等待配对 Mac"
             }
             config.isReceivingMacOutboundFile -> {
                 "正在接收 Mac 文件"
@@ -91,21 +91,21 @@ object RelayForegroundStatus {
                 "配对已失效"
             }
             config.macReachabilityStatus == MacReachabilityStatus.MacPaused -> {
-                "Mac 已暂停接收"
+                "Mac 端已暂停"
             }
             config.macReachabilityStatus == MacReachabilityStatus.Unreachable -> {
-                "无法连接到 ${config.macDisplayName ?: "Mac"}"
+                "正在重连 ${config.macDisplayName ?: "Mac"}"
             }
             config.macReachabilityStatus == MacReachabilityStatus.Unknown -> {
-                "正在确认 ${config.macDisplayName ?: "Mac"}"
+                "正在连接 ${config.macDisplayName ?: "Mac"}"
             }
             else -> {
-                "正在接力到 ${config.macDisplayName ?: "Mac"}"
+                "已连接 ${config.macDisplayName ?: "Mac"}"
             }
         }
         val text = when {
             config == null || config.deviceToken.isNullOrBlank() || config.host.isBlank() -> {
-                "配对 Mac 后，通知和文件会变成可处理的动作。"
+                "配对后可自动接力短信验证码与文件。"
             }
             config.isReceivingMacOutboundFile -> {
                 config.macOutboundStatus ?: "正在下载文件..."
@@ -114,22 +114,22 @@ object RelayForegroundStatus {
                 config.macOutboundStatus ?: "待接收 ${config.pendingMacOutboundFiles.size} 项"
             }
             !config.relayEnabled || config.macReachabilityStatus == MacReachabilityStatus.Paused -> {
-                "恢复接力后，手机通知和文件会继续发送到 Mac。"
+                "暂停期间不会转发短信验证码或收发文件。"
             }
             config.macReachabilityStatus == MacReachabilityStatus.AuthFailed -> {
-                "需要重新选择 Mac 并完成配对确认。"
+                "请打开应用重新配对 Mac。"
             }
             config.macReachabilityStatus == MacReachabilityStatus.MacPaused -> {
-                config.macReachabilityMessage ?: "Mac 接收器暂时不处理通知和文件。"
+                config.macReachabilityMessage ?: "Mac 端恢复后会继续接力。"
             }
             config.macReachabilityStatus == MacReachabilityStatus.Unreachable -> {
-                config.macReachabilityMessage ?: "请确认 Mac 应用正在运行，并且两端在同一网络。"
+                config.macReachabilityMessage ?: "请确认 Mac 端已打开，且连接同一 Wi-Fi 或热点。"
             }
             config.macReachabilityStatus == MacReachabilityStatus.Unknown -> {
-                "后台正在通过心跳确认连接状态。"
+                "正在确认局域网连接状态。"
             }
             else -> {
-                "手机通知和文件会在 Mac 上变成可处理的动作。"
+                "短信验证码与文件自动接力中。"
             }
         }
 

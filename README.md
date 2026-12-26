@@ -1,69 +1,64 @@
 # Android Mac Notify
 
-Android Mac Notify lets an Android phone hand off useful events to a Mac on the same trusted local network.
+Android Mac Notify is a lightweight local-network Desk Conduit between an Android phone and a Mac on the same Wi-Fi or personal hotspot.
 
-It is built for a simple desk setup: keep the phone nearby, work on the Mac, and handle Android verification codes, links, and file delivery without picking up the phone every time.
+It focuses strictly on three high-frequency desk handoffs — **SMS verification codes**, **bidirectional files**, and **bidirectional text/links** — with native macOS vibrancy, floating HUD pills, and zero-jump Android sharing.
 
 [Download v0.1.2 early test build](https://github.com/moyla-dva/android-mac-notify/releases/tag/v0.1.2) · [Release guide](docs/release/RELEASE.md) · License: MIT
 
-The packaged public build is currently `v0.1.2`. The `main` branch is ahead of those artifacts and includes ongoing work on Mac-side pairing approval, realtime relay state, file transfer surfaces, and menu bar behavior.
-
 ## What It Does
 
-- Sends selected Android notification events to Mac
-- Detects verification codes and lets you copy them from the Mac menu bar
-- Detects links and opens them on Mac
-- Sends files from Android to Mac through the Android share sheet or the app's file page
-- Supports single-file, multi-file, and large-file streaming transfer
-- Lets Android request access while Mac confirms the pairing
-- Discovers nearby Macs on the same Wi-Fi or phone hotspot, with manual connection as a fallback
-- Lets either side pause and resume relay state
-- Shows actionable Mac menu bar prompts, then retracts automatic prompts after a short delay
-- Keeps a Mac-side recent activity and file delivery ledger
+- **SMS verification codes (Android → Mac)**:
+  - Strictly filtered via a cross-platform rule contract (`shared/verification-rules.json`) so general app spam never interrupts your desk
+  - Automatically copies incoming codes to the macOS clipboard (with transient/concealed pasteboard markers and 60-second safe auto-clear) and pops a non-activating floating HUD pill
+- **Bidirectional file delivery (Android ↔ Mac)**:
+  - **Android → Mac**: Share files via Android's system share sheet or the home dock; received files appear in a floating Mac HUD pill with instant drag-and-drop, Finder reveal, and (for images) thumbnail preview + one-click **Copy Image**
+  - **Mac → Android**: Drag files directly onto the macOS menu bar icon or drop zone, or use macOS **Open With**; Android receives automatically in the background and posts a tap-to-open/install notification
+- **Bidirectional text & link handoff (Android ↔ Mac)**:
+  - **Android → Mac**: Zero-jump transparent share proxy (`ShareProxyActivity`) sends links/text silently from apps like Xiaohongshu or Chrome without leaving your reading flow, or send clipboard text in one tap from the home dock
+  - **Mac → Android**: Send macOS clipboard text/links to Android directly from the menu bar popover; Android surfaces a quick open-link / copy notification
+- **Seamless Wi-Fi & Hotspot switching**:
+  - Automatic mDNS (`_amnotify._tcp`) + LAN subnet rediscovery in the background when switching between personal hotspot and home Wi-Fi, verified against the paired device before updating the saved endpoint
+- **Native macOS ergonomics**:
+  - Optical Arc Bridge menu bar glyph, adaptive frosted popover, sidebar-free main ledger window, and native **Launch at Login** (`SMAppService`)
 
-The app is intentionally not a full phone mirror, remote-control tool, or general notification floodgate. The current direction is conservative: only events that are likely to be useful on the Mac should interrupt you.
+The app is intentionally not a full phone mirror, remote-control tool, or general notification floodgate.
 
 ## Download
 
-Go to [v0.1.2 Releases](https://github.com/moyla-dva/android-mac-notify/releases/tag/v0.1.2) and download:
+Go to [v0.1.2 Releases](https://github.com/moyla-dva/android-mac-notify/releases/tag/v0.1.2) for the earlier packaged test build, or build from `main` for the latest Desk Conduit redesign:
 
-- Android: `android-mac-notify-android-v0.1.2.apk`
-- macOS: `Android-Mac-Notify-macOS-arm64-v0.1.2.dmg`
-
-Current macOS package is Apple Silicon only and requires macOS 13 or later.
+- Android: `android/app/build/outputs/apk/release/app-release.apk`
+- macOS: `mac/dist/Android Mac Notify.app` (Apple Silicon, macOS 13+)
 
 ## Setup
 
-1. Open Android Mac Notify on Mac. For normal use, open the packaged `.app` so the `AMN` menu bar item is available.
+1. Open **Android Mac Notify** on Mac (the curved optical arc icon appears in the macOS menu bar).
 2. Install and open the Android APK.
-3. Put Android and Mac on the same Wi-Fi, or connect both through the phone hotspot.
-4. On Android, choose the discovered Mac or enter the Mac address manually.
-5. Send the access request from Android and confirm the pairing request on Mac.
-6. Enable Android notification access when prompted.
-
-For file delivery, choose Android Mac Notify from Android's system share sheet, or open the app's file page and select files there.
+3. Connect Android and Mac to the same Wi-Fi, or connect Mac to the phone's personal hotspot.
+4. On Android, pick the discovered Mac (or enter its address manually), send a pairing request, and approve it on Mac.
+5. Grant Android Notification Access (and optional battery/notification permissions) for automatic SMS code relay and received-file alerts.
 
 ## Known Limits
 
-This is an early test build.
-
-- macOS package is ad-hoc signed and not notarized yet. If macOS blocks the first launch, move the app to Applications, right-click it, and choose Open.
-- Current transport is designed for trusted local Wi-Fi or a phone hotspot. The default local channel is HTTP/WebSocket; optional TLS plumbing exists in the codebase but is not the default product posture for this early test channel.
-- Android notification reliability depends on each phone vendor's background restrictions.
-- Notification filtering is intentionally conservative and may miss some useful app-specific cases.
-- Multi-device management, phone ringing, remote control, clipboard sync, and resumable file transfer are not part of the current release.
+- macOS builds are ad-hoc signed and not notarized yet. If macOS blocks first launch, move the app to `/Applications`, right-click it, and choose **Open**.
+- Designed for trusted local Wi-Fi or personal hotspot networks. Optional TLS pinning plumbing is included in the codebase while local HTTP/WebSocket remains the default for early local builds.
+- Android background reliability depends on vendor battery optimization settings.
+- Multi-device management, phone ringing, remote control, and continuous clipboard mirroring are intentionally out of scope.
 
 ## Repository Layout
 
 ```text
 android-mac-notify/
-  android/   Android app source, Gradle config, tests, and local release assets
-  mac/       macOS app source, app bundle template, packaging scripts, and local builds
-  assets/    Shared app icon source files
-  docs/      Operational docs only; no UI design direction
-  design-system/ Product/design authority, project rule packets, and implementation contracts
-  design-previews/ HTML design specimens used as visual implementation references
-  scripts/   Repository utility scripts
+  android/          Android app source, Gradle config, and unit tests
+  mac/              macOS SwiftPM app source, app bundle template, and packaging scripts
+  shared/           Cross-platform verification code rule contract & shared test fixtures
+  assets/           Shared Optical Arc Bridge app icon sources (SVG/PNG/iconset)
+  .interface-design/ Desk Conduit visual design tokens & system reference
+  design-previews/  Interactive HTML prototype (conduit-redesign-v3.html)
+  design-system/    Legacy product/design reference docs
+  docs/             Operational and release documentation
+  scripts/          Icon generation and utility scripts
 ```
 
 ## Development
@@ -95,7 +90,7 @@ cd ..
 ./mac/scripts/package-dmg.sh
 ```
 
-Android release signing reads `~/.android-mac-notify/signing/keystore.properties` by default, or `ANDROID_MAC_NOTIFY_SIGNING_DIR` when set. Legacy in-repo `android/keystore.properties` is still supported as a fallback. Keystores and signing passwords must not be committed.
+Android release signing reads `~/.android-mac-notify/signing/keystore.properties` by default, or `ANDROID_MAC_NOTIFY_SIGNING_DIR` when set. Keystores and signing passwords must not be committed.
 
 ## Docs
 

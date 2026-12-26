@@ -1,6 +1,5 @@
 package com.vainve.androidmacnotify.notify
 
-import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.network.localWebSocketUrl
 
 internal data class RelayWebSocketConnectionConfig(
@@ -8,24 +7,21 @@ internal data class RelayWebSocketConnectionConfig(
     val port: Int,
     val deviceToken: String?,
     val relayEnabled: Boolean,
-    val reachabilityStatus: MacReachabilityStatus,
+    val isAuthFailed: Boolean = false,
     val tlsSha256Fingerprint: String?,
     val isWifi: Boolean,
-    val currentSsid: String?,
-    val pairedWifiSsid: String?,
+    val hasLocalNetworkRoute: Boolean = isWifi,
+    val networkRouteKey: String = "",
 ) {
     fun shouldConnect(): Boolean {
         val baseCheck = relayEnabled &&
             host.isNotBlank() &&
             port != 0 &&
             !deviceToken.isNullOrBlank() &&
-            reachabilityStatus != MacReachabilityStatus.AuthFailed
+            !isAuthFailed
 
         if (!baseCheck) return false
-        if (!isWifi) return false
-        if (pairedWifiSsid != null && currentSsid != null && pairedWifiSsid != currentSsid) {
-            return false
-        }
+        if (!isWifi && !hasLocalNetworkRoute) return false
         return true
     }
 

@@ -34,11 +34,19 @@ class MacOutboundFileCoordinatorTest {
         assertEquals(listOf("note.txt"), harness.savedFileNames)
         assertTrue(harness.state.fileTransfer.pendingMacOutboundFiles.isEmpty())
         assertEquals(false, harness.state.fileTransfer.isReceivingMacOutboundFile)
-        assertEquals("已自动保存 1 项", harness.state.fileTransfer.macOutboundStatus)
+        assertEquals("已保存 note.txt", harness.state.fileTransfer.macOutboundStatus)
         assertEquals(
             listOf(MacReachabilityStatus.Reachable, MacReachabilityStatus.Reachable),
             harness.reachabilityUpdates.map { it.first },
         )
+
+        // Subsequent refresh with empty outbox preserves the saved confirmation banner
+        coordinator.syncOnce(
+            receiveAutomatically = false,
+            showChecking = true,
+            quietWhenUnavailable = false,
+        )
+        assertEquals("已保存 note.txt", harness.state.fileTransfer.macOutboundStatus)
     }
 
     @Test

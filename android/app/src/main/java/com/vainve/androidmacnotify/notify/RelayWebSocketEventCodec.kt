@@ -9,6 +9,7 @@ internal data class RelayWebSocketEvent(
 
 internal object RelayWebSocketEventCodec {
     const val OUTBOX_CHANGED = "outbox_changed"
+    const val SHARED_TEXT = "shared_text"
 
     fun decode(text: String): RelayWebSocketEvent? {
         return runCatching {
@@ -19,7 +20,7 @@ internal object RelayWebSocketEventCodec {
             } else {
                 RelayWebSocketEvent(
                     event = event,
-                    data = json.optString("data").takeIf { json.has("data") },
+                    data = if (json.has("data") && !json.isNull("data")) json.optString("data") else null,
                 )
             }
         }.getOrNull()
@@ -27,5 +28,11 @@ internal object RelayWebSocketEventCodec {
 
     fun shouldSyncOutbox(text: String): Boolean {
         return decode(text)?.event == OUTBOX_CHANGED
+    }
+
+    fun extractSharedText(text: String): String? {
+        val event = decode(text) ?: return null
+        if (event.event != SHARED_TEXT) return null
+        return event.data?.trim()?.takeIf { it.isNotEmpty() }
     }
 }

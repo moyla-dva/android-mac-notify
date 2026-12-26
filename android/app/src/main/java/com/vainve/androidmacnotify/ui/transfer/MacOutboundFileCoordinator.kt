@@ -12,8 +12,12 @@ import com.vainve.androidmacnotify.network.isPermanentRelayAuthFailure
 import com.vainve.androidmacnotify.network.toRelayStatusMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 internal class MacOutboundFileCoordinator(
@@ -23,6 +27,7 @@ internal class MacOutboundFileCoordinator(
     private val cacheDir: java.io.File,
     private val scope: CoroutineScope,
 ) {
+    private val transferMutex = Mutex()
 
     fun refresh() {
         scope.launch {
@@ -34,75 +39,101 @@ internal class MacOutboundFileCoordinator(
         }
     }
 
+    fun dismissStatus() {
+        scope.launch {
+            configStore.updateMacOutboundFileTransferState(clearStatus = true)
+        }
+    }
+
     internal suspend fun syncOnce(
         receiveAutomatically: Boolean,
         showChecking: Boolean,
         quietWhenUnavailable: Boolean,
     ) {
-        val currentConfig = configStore.configFlow.first()
-        if (currentConfig.isCheckingMacOutboundFiles || currentConfig.isReceivingMacOutboundFile) {
+        if (!transferMutex.tryLock()) {
             return
         }
-
-        val target = currentTargetOrFail(quiet = quietWhenUnavailable) ?: return
-        if (showChecking) {
-            configStore.updateMacOutboundFileTransferState(
-                isChecking = true,
-                status = "检查中"
-            )
-        }
-
-        val result = withContext(Dispatchers.IO) {
-            client.listMacOutboundFiles(
-                host = target.host,
-                port = target.port,
-                deviceToken = target.deviceToken,
-            )
-        }
-
-        result.onSuccess { files ->
-            configStore.updateMacReachability(MacReachabilityStatus.Reachable, null)
-            val pendingFilesUi = files.map { file -> file.toUi() }
-            configStore.updateMacOutboundFileTransferState(
-                pendingFiles = pendingFilesUi,
-                isChecking = false,
-                status = if (pendingFilesUi.isEmpty()) {
-                    "暂无待接收"
-                } else {
-                    "待接收 ${pendingFilesUi.size} 项"
-                }
-            )
-            if (receiveAutomatically && files.isNotEmpty()) {
-                receiveFiles(target = target, files = files, automatic = true)
-            }
-        }.onFailure { error ->
-            val message = error.toRelayStatusMessage("无法检查 Mac 文件")
-            recordMacFailure(error, "无法连接到 Mac")
-            if (!quietWhenUnavailable) {
+        try {
+            val currentConfig = configStore.configFlow.first()
+            val target = currentTargetOrFail(quiet = quietWhenUnavailable) ?: return
+            val existingStatus = currentConfig.macOutboundStatus
+            val hasSavedConfirmation = existingStatus != null &&
+                (existingStatus.startsWith("已保存") || existingStatus.startsWith("已自动保存"))
+            if (showChecking) {
                 configStore.updateMacOutboundFileTransferState(
-                    isChecking = false,
-                    status = message
+                    isChecking = true,
+                    status = if (hasSavedConfirmation) existingStatus else "检查中",
                 )
             }
+
+            val result = withContext(Dispatchers.IO) {
+                client.listMacOutboundFiles(
+                    host = target.host,
+                    port = target.port,
+                    deviceToken = target.deviceToken,
+                )
+            }
+
+            result.onSuccess { files ->
+                configStore.updateMacReachability(MacReachabilityStatus.Reachable, null)
+                val pendingFilesUi = files.map { file -> file.toUi() }
+                configStore.updateMacOutboundFileTransferState(
+                    pendingFiles = pendingFilesUi,
+                    isChecking = false,
+                    status = when {
+                        pendingFilesUi.isNotEmpty() -> "待接收 ${pendingFilesUi.size} 项"
+                        hasSavedConfirmation -> existingStatus
+                        else -> "暂无待接收"
+                    },
+                )
+                if (receiveAutomatically && files.isNotEmpty()) {
+                    receiveFilesLocked(target = target, files = files, automatic = true)
+                }
+            }.onFailure { error ->
+                val message = error.toRelayStatusMessage("无法检查 Mac 文件")
+                recordMacFailure(error, "无法连接到 Mac")
+                if (!quietWhenUnavailable) {
+                    configStore.updateMacOutboundFileTransferState(
+                        isChecking = false,
+                        status = message
+                    )
+                } else if (showChecking) {
+                    configStore.updateMacOutboundFileTransferState(isChecking = false)
+                }
+            }
+        } finally {
+            if (showChecking) {
+                withContext(NonCancellable) {
+                    configStore.updateMacOutboundFileTransferState(isChecking = false)
+                }
+            }
+            transferMutex.unlock()
         }
     }
 
     fun receiveAll() {
         scope.launch {
-            val target = currentTargetOrFail(quiet = false) ?: return@launch
-            val currentConfig = configStore.configFlow.first()
-            val files = currentConfig.pendingMacOutboundFiles.map { it.toNetwork() }
-            if (files.isEmpty()) {
-                configStore.updateMacOutboundFileTransferState(
-                    status = "暂无待接收"
-                )
+            if (!transferMutex.tryLock()) {
                 return@launch
             }
-            receiveFiles(target = target, files = files, automatic = false)
+            try {
+                val target = currentTargetOrFail(quiet = false) ?: return@launch
+                val currentConfig = configStore.configFlow.first()
+                val files = currentConfig.pendingMacOutboundFiles.map { it.toNetwork() }
+                if (files.isEmpty()) {
+                    configStore.updateMacOutboundFileTransferState(
+                        status = "暂无待接收"
+                    )
+                    return@launch
+                }
+                receiveFilesLocked(target = target, files = files, automatic = false)
+            } finally {
+                transferMutex.unlock()
+            }
         }
     }
 
-    private suspend fun receiveFiles(
+    private suspend fun receiveFilesLocked(
         target: MacOutboundRelayTarget,
         files: List<MacOutboundFile>,
         automatic: Boolean,
@@ -117,74 +148,89 @@ internal class MacOutboundFileCoordinator(
         )
 
         var completedCount = 0
+        var lastCompletedFileName: String? = null
         var lastError: String? = null
         val remaining = files.toMutableList()
 
-        for (file in files) {
-            val downloadResult = withContext(Dispatchers.IO) {
-                client.downloadMacOutboundFile(
-                    host = target.host,
-                    port = target.port,
-                    deviceToken = target.deviceToken,
-                    file = file,
-                    cacheDir = cacheDir,
-                    progressCallback = { bytes, total ->
-                        val percent = if (total > 0L) (bytes * 100 / total).toInt() else 0
-                        scope.launch {
-                            configStore.updateMacOutboundFileTransferState(
-                                status = "正在下载: ${file.fileName} ($percent%)"
-                            )
-                        }
-                    },
-                    save = saveDownloadedFile,
+        try {
+            for (file in files) {
+                var progressJob: Job? = null
+                val downloadResult = withContext(Dispatchers.IO) {
+                    client.downloadMacOutboundFile(
+                        host = target.host,
+                        port = target.port,
+                        deviceToken = target.deviceToken,
+                        file = file,
+                        cacheDir = cacheDir,
+                        progressCallback = { bytes, total ->
+                            val percent = if (total > 0L) (bytes * 100 / total).toInt() else 0
+                            progressJob?.cancel()
+                            progressJob = scope.launch {
+                                configStore.updateMacOutboundFileTransferState(
+                                    status = "正在下载: ${file.fileName} ($percent%)"
+                                )
+                            }
+                        },
+                        save = saveDownloadedFile,
+                    )
+                }
+                progressJob?.cancelAndJoin()
+
+                if (downloadResult.isFailure) {
+                    val error = downloadResult.exceptionOrNull()
+                    lastError = error?.toRelayStatusMessage("接收 ${file.fileName} 失败")
+                        ?: "接收 ${file.fileName} 失败"
+                    recordMacFailure(error, "无法连接到 Mac")
+                    break
+                }
+
+                val saved = downloadResult.getOrThrow()
+                val ackResult = withContext(Dispatchers.IO) {
+                    client.ackMacOutboundFile(
+                        host = target.host,
+                        port = target.port,
+                        deviceToken = target.deviceToken,
+                        deviceId = target.deviceId,
+                        fileId = saved.fileId,
+                        savedPath = saved.savedPath,
+                    )
+                }
+
+                if (ackResult.isFailure) {
+                    val error = ackResult.exceptionOrNull()
+                    lastError = error?.toRelayStatusMessage("确认 ${file.fileName} 失败")
+                        ?: "确认 ${file.fileName} 失败"
+                    recordMacFailure(error, "无法连接到 Mac")
+                    break
+                }
+
+                configStore.updateMacReachability(MacReachabilityStatus.Reachable, null)
+                completedCount += 1
+                lastCompletedFileName = file.fileName
+                remaining.removeAll { it.id == file.id }
+                configStore.updateMacOutboundFileTransferState(
+                    pendingFiles = remaining.map { remainingFile -> remainingFile.toUi() },
+                    status = "已保存 $completedCount / ${files.size}"
                 )
             }
-
-            if (downloadResult.isFailure) {
-                val error = downloadResult.exceptionOrNull()
-                lastError = error?.toRelayStatusMessage("接收 ${file.fileName} 失败")
-                    ?: "接收 ${file.fileName} 失败"
-                recordMacFailure(error, "无法连接到 Mac")
-                break
+        } finally {
+            val finalStatus = lastError ?: when {
+                completedCount == 1 && !lastCompletedFileName.isNullOrBlank() ->
+                    "已保存 $lastCompletedFileName"
+                completedCount > 0 && automatic ->
+                    "已自动保存 $completedCount 项"
+                completedCount > 0 ->
+                    "已保存 $completedCount 项"
+                else -> null
             }
 
-            val saved = downloadResult.getOrThrow()
-            val ackResult = withContext(Dispatchers.IO) {
-                client.ackMacOutboundFile(
-                    host = target.host,
-                    port = target.port,
-                    deviceToken = target.deviceToken,
-                    deviceId = target.deviceId,
-                    fileId = saved.fileId,
-                    savedPath = saved.savedPath,
+            withContext(NonCancellable) {
+                configStore.updateMacOutboundFileTransferState(
+                    isReceiving = false,
+                    status = finalStatus,
                 )
             }
-
-            if (ackResult.isFailure) {
-                val error = ackResult.exceptionOrNull()
-                lastError = error?.toRelayStatusMessage("确认 ${file.fileName} 失败")
-                    ?: "确认 ${file.fileName} 失败"
-                recordMacFailure(error, "无法连接到 Mac")
-                break
-            }
-
-            configStore.updateMacReachability(MacReachabilityStatus.Reachable, null)
-            completedCount += 1
-            remaining.removeAll { it.id == file.id }
-            configStore.updateMacOutboundFileTransferState(
-                pendingFiles = remaining.map { remainingFile -> remainingFile.toUi() },
-                status = "已保存 $completedCount / ${files.size}"
-            )
         }
-
-        configStore.updateMacOutboundFileTransferState(
-            isReceiving = false,
-            status = lastError ?: if (automatic) {
-                "已自动保存 $completedCount 项"
-            } else {
-                "已保存 $completedCount 项"
-            }
-        )
     }
 
     private suspend fun currentTargetOrFail(quiet: Boolean): MacOutboundRelayTarget? {

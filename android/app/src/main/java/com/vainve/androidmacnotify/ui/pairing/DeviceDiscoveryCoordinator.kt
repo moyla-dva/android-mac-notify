@@ -9,6 +9,7 @@ import com.vainve.androidmacnotify.ui.discovery.MacDiscoveryCoordinator
 import com.vainve.androidmacnotify.ui.isPaired
 import com.vainve.androidmacnotify.ui.parsedPort
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal class DeviceDiscoveryCoordinator(
@@ -130,48 +131,57 @@ internal class DeviceDiscoveryCoordinator(
 
         if (!isPairedDevice) return
 
-        if (snapshot.host != device.host || currentPort != device.port) {
-            updateState {
-                it.copy(
-                    host = device.host,
-                    port = device.port.toString(),
-                    registration = it.registration.copy(status = "已自动连接到 ${device.macDisplayName}"),
-                )
+        scope.launch {
+            val storedConfig = configStore.configFlow.first()
+            val existingFingerprint = storedConfig.tlsSha256Fingerprint?.trim()?.takeIf { it.isNotBlank() }
+            if (existingFingerprint != null) {
+                val candidateFingerprint = device.tlsSha256Fingerprint?.trim()?.takeIf { it.isNotBlank() }
+                if (candidateFingerprint == null || !existingFingerprint.equals(candidateFingerprint, ignoreCase = true)) {
+                    return@launch
+                }
             }
-            updateDiscoveredDeviceList()
 
-            scope.launch {
+            if (snapshot.host != device.host || currentPort != device.port) {
+                updateState {
+                    it.copy(
+                        host = device.host,
+                        port = device.port.toString(),
+                        registration = it.registration.copy(status = "已自动连接到 ${device.macDisplayName}"),
+                    )
+                }
+                updateDiscoveredDeviceList()
+
                 configStore.updateConnectionFields(
                     host = device.host,
                     port = device.port,
                     pairingToken = snapshot.pairingToken,
                     deviceDisplayName = snapshot.deviceDisplayName,
-                    tlsSha256Fingerprint = device.tlsSha256Fingerprint,
-                    clearTlsSha256Fingerprint = device.tlsSha256Fingerprint == null,
+                    tlsSha256Fingerprint = existingFingerprint,
+                    clearTlsSha256Fingerprint = false,
                 )
             }
-        }
 
-        if (
-            verifiedPairedMacDeviceId != device.macDeviceId &&
-            verifyingPairedMacDeviceId != device.macDeviceId &&
-            !snapshot.registration.isRegistering &&
-            snapshot.registration.requestId.isBlank()
-        ) {
-            verifyingPairedMacDeviceId = device.macDeviceId
-            onVerifyExistingPairingOrRequestApproval(
-                DiscoveredMacDeviceUi(
-                    serviceName = device.serviceName,
-                    macDeviceId = device.macDeviceId,
-                    macDisplayName = device.macDisplayName,
-                    host = device.host,
-                    port = device.port,
-                    isPaired = true,
-                    isCurrentTarget = true,
-                    status = "正在确认配对状态",
-                    tlsSha256Fingerprint = device.tlsSha256Fingerprint,
+            if (
+                verifiedPairedMacDeviceId != device.macDeviceId &&
+                verifyingPairedMacDeviceId != device.macDeviceId &&
+                !snapshot.registration.isRegistering &&
+                snapshot.registration.requestId.isBlank()
+            ) {
+                verifyingPairedMacDeviceId = device.macDeviceId
+                onVerifyExistingPairingOrRequestApproval(
+                    DiscoveredMacDeviceUi(
+                        serviceName = device.serviceName,
+                        macDeviceId = device.macDeviceId,
+                        macDisplayName = device.macDisplayName,
+                        host = device.host,
+                        port = device.port,
+                        isPaired = true,
+                        isCurrentTarget = true,
+                        status = "正在确认配对状态",
+                        tlsSha256Fingerprint = existingFingerprint ?: device.tlsSha256Fingerprint,
+                    )
                 )
-            )
+            }
         }
     }
 }

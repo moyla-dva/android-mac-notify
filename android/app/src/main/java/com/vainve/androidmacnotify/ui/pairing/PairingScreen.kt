@@ -1,52 +1,38 @@
 package com.vainve.androidmacnotify.ui.pairing
 
 import android.text.format.DateUtils
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.data.RelayActivityRecord
 import com.vainve.androidmacnotify.ui.DiscoveryUiState
@@ -56,73 +42,8 @@ import com.vainve.androidmacnotify.ui.isPaired
 import com.vainve.androidmacnotify.ui.isWaitingForMac
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
 import com.vainve.androidmacnotify.ui.theme.AndroidMacNotifyTheme
+import com.vainve.androidmacnotify.ui.theme.RelayMono
 import java.util.Calendar
-
-@Composable
-fun GlowRing(
-    active: Boolean,
-    online: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "GlowRingTransition")
-    val animatedRadiusMultiplier by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "GlowRadius"
-    )
-    val animatedAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 0.16f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "GlowAlpha"
-    )
-
-    val ringColor = when {
-        !active -> MaterialTheme.colorScheme.tertiary
-        online -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.error
-    }
-
-    Box(
-        modifier = modifier.size(120.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2, size.height / 2)
-            val baseRadius = size.minDimension / 3.4f
-
-            if (active) {
-                drawCircle(
-                    color = ringColor.copy(alpha = animatedAlpha),
-                    radius = baseRadius * animatedRadiusMultiplier,
-                    center = center,
-                    style = Stroke(width = 6.dp.toPx())
-                )
-            }
-
-            drawCircle(
-                color = ringColor,
-                radius = baseRadius,
-                center = center,
-                style = Stroke(width = 3.5f.dp.toPx())
-            )
-        }
-
-        Text(
-            text = if (active) "R" else "P",
-            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp),
-            fontWeight = FontWeight.Bold,
-            color = ringColor
-        )
-    }
-}
 
 @Composable
 private fun RelayActivityFeed(
@@ -164,7 +85,7 @@ private fun RelayActivityFeed(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "通知被接力发送至 Mac 后，将在此显示",
+                        text = "短信验证码接力至 Mac 后，将在此显示",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
@@ -238,7 +159,7 @@ private fun RelayActivityFeed(
                         }
 
                         if (index < displayList.lastIndex) {
-                            androidx.compose.material3.HorizontalDivider(
+                            HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         }
@@ -295,7 +216,7 @@ private fun PairingSetupContent(
     if (isPaired) {
         AppHeader(
             title = "Android Mac Notify",
-            subtitle = if (uiState.relayEnabled) "接力运行中" else "接力已暂停",
+            subtitle = if (uiState.relayEnabled) "仅接力短信验证码 · 静默待命" else "接力已暂停",
         )
         RelayConnectionPanel(
             uiState = uiState,
@@ -303,7 +224,6 @@ private fun PairingSetupContent(
             onRefreshConnectionStatus = onRefreshConnectionStatus,
         )
         RelayRunSnapshot(uiState = uiState)
-        RelayConnectionHints(uiState = uiState)
         RelayActivityFeed(recentActivities = uiState.recentRelayActivities)
     } else {
         AppHeader(
@@ -368,188 +288,130 @@ private fun RelayConnectionPanel(
     onRefreshConnectionStatus: () -> Unit,
 ) {
     val isRunning = uiState.relayEnabled
+    val isOnline = isRunning && uiState.macReachabilityStatus.isOnlineEnough()
+    val statusColor = when {
+        !isRunning -> MaterialTheme.colorScheme.tertiary
+        uiState.macReachabilityStatus == MacReachabilityStatus.Reachable -> MaterialTheme.colorScheme.secondary
+        uiState.macReachabilityStatus == MacReachabilityStatus.AuthFailed ||
+            uiState.macReachabilityStatus == MacReachabilityStatus.Unreachable -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+    val statusHeadline = when {
+        !isRunning -> "接力已暂停"
+        uiState.macReachabilityStatus == MacReachabilityStatus.Reachable -> "已连接 ${uiState.connectedMacName()}"
+        uiState.macReachabilityStatus == MacReachabilityStatus.MacPaused -> "Mac 端已暂停"
+        uiState.macReachabilityStatus == MacReachabilityStatus.AuthFailed -> "配对已失效"
+        uiState.macReachabilityStatus == MacReachabilityStatus.Unreachable -> "暂时无法连接"
+        else -> "正在检查连接"
+    }
+    val statusDetail = when {
+        !isRunning -> "暂停期间不会转发验证码或自动收发文件，保留现有配对。"
+        uiState.macReachabilityStatus == MacReachabilityStatus.Reachable ->
+            "同一 Wi-Fi 或个人热点下自动接力短信验证码与文件。"
+        uiState.macReachabilityStatus == MacReachabilityStatus.MacPaused ->
+            "在 Mac 菜单栏恢复接力后会立即继续。"
+        uiState.macReachabilityStatus == MacReachabilityStatus.AuthFailed ->
+            "请前往设置重新发起与 Mac 的配对确认。"
+        uiState.macReachabilityStatus == MacReachabilityStatus.Unreachable ->
+            uiState.macReachabilityMessage ?: "Mac 暂时不可达，后台会继续自动重连。"
+        else -> "正在确认与 ${uiState.connectedMacName()} 的局域网通道..."
+    }
+    val endpointLabel = buildString {
+        if (uiState.host.isNotBlank()) {
+            append(uiState.host.trim())
+            if (uiState.port.isNotBlank()) {
+                append(":")
+                append(uiState.port.trim())
+            }
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isOnline) {
+                MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            },
+        ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlowRing(
-                active = isRunning,
-                online = uiState.macReachabilityStatus.isOnlineEnough(),
-                modifier = Modifier.padding(vertical = 12.dp)
-            )
-            Text(
-                text = when {
-                    !isRunning -> "已暂停"
-                    uiState.macReachabilityStatus == MacReachabilityStatus.Reachable -> "已连接"
-                    else -> "连接中"
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = when {
-                    !isRunning -> "接力已暂停 · 锁屏期间不会工作"
-                    uiState.macReachabilityStatus == MacReachabilityStatus.Reachable -> {
-                        val macName = uiState.macDisplayName.ifBlank { uiState.host }.ifBlank { "Mac" }
-                        "服务运行中 · 与 $macName 连接正常"
-                    }
-                    uiState.macReachabilityStatus == MacReachabilityStatus.MacPaused -> "Mac 端已暂停接力"
-                    uiState.macReachabilityStatus == MacReachabilityStatus.Unreachable -> "网络连接中断，正在重试"
-                    else -> "正在检测连接状态..."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = statusColor,
+                    modifier = Modifier.size(8.dp),
+                ) {}
+                Text(
+                    text = statusHeadline,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (endpointLabel.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Text(
+                            text = endpointLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = RelayMono,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = statusDetail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
                     onClick = { onSetRelayEnabled(!isRunning) },
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 46.dp),
+                        .heightIn(min = 48.dp),
                 ) {
                     Text(if (isRunning) "暂停接力" else "恢复接力")
                 }
                 OutlinedButton(
                     onClick = onRefreshConnectionStatus,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 46.dp),
+                        .heightIn(min = 48.dp),
                 ) {
                     Text("重新连接")
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun RelayNode(
-    label: String,
-    active: Boolean,
-) {
-    Surface(
-        modifier = Modifier.size(48.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        color = if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(
-            1.dp,
-            if (active) MaterialTheme.colorScheme.secondary.copy(alpha = 0.32f) else MaterialTheme.colorScheme.outlineVariant,
-        ),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RelayConnector(
-    active: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp),
-            color = if (active) MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        ) {}
-    }
-}
-
-@Composable
-private fun RelayConnectionHints(uiState: PairingUiState) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        Text(
-            text = "状态",
-            modifier = Modifier.padding(bottom = 6.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        RelayHintRow(
-            title = "Mac ${uiState.macReachabilityStatus.shortStatusText()}",
-            subtitle = uiState.macReachabilityStatus.connectionDetailText(),
-            trailing = "现在",
-            highlight = uiState.macReachabilityStatus.isOnlineEnough(),
-        )
-        RelayHintRow(
-            title = "可暂停",
-            subtitle = "不清除配对",
-            trailing = "可恢复",
-            highlight = false,
-        )
-    }
-}
-
-@Composable
-private fun RelayHintRow(
-    title: String,
-    subtitle: String,
-    trailing: String,
-    highlight: Boolean,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Surface(
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = if (highlight) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary,
-            modifier = Modifier.padding(top = 4.dp),
-        ) {
-            Spacer(modifier = Modifier.size(8.dp))
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = trailing,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -622,14 +484,17 @@ private fun RunStatCell(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = RelayMono,
+                fontFeatureSettings = "tnum",
+            ),
             fontWeight = FontWeight.SemiBold,
-            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (highlight) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

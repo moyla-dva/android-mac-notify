@@ -104,12 +104,12 @@ fun DiscoverySection(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "没有发现设备",
+                            text = "暂未发现附近 Mac",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = "确认 Mac 已打开，并和手机在同一网络。",
+                            text = "请确认 Mac 端已打开，且与手机连接同一 Wi-Fi 或热点。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
