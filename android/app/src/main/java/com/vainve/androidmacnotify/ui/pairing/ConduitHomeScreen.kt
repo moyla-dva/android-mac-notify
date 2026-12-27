@@ -1,10 +1,14 @@
 package com.vainve.androidmacnotify.ui.pairing
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,12 +55,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -121,6 +128,7 @@ fun ConduitHomeScreen(
 ) {
     var showSettingsSheet by remember { mutableStateOf(false) }
     var clipboardFeedback by remember { mutableStateOf<String?>(null) }
+    var deliveryPulseKey by remember { mutableIntStateOf(0) }
     val clipboardManager = LocalClipboardManager.current
     val hapticFeedback = LocalHapticFeedback.current
 
@@ -136,6 +144,7 @@ fun ConduitHomeScreen(
 
     LaunchedEffect(transfer?.stage, transferId) {
         if (transfer?.stage == SharedFileDeliveryStage.Success) {
+            deliveryPulseKey += 1
             delay(1_800L)
             onDismissCompletedSharedFileTransfer(transferId)
         }
@@ -207,10 +216,15 @@ fun ConduitHomeScreen(
             ) {
                 val isOnline = uiState.relayEnabled &&
                     uiState.macReachabilityStatus == MacReachabilityStatus.Reachable
+                val isConnecting = uiState.relayEnabled && (
+                    uiState.macReachabilityStatus == MacReachabilityStatus.Unreachable ||
+                        uiState.macReachabilityStatus == MacReachabilityStatus.Unknown
+                    )
 
                 PhysicalConduitBridge(
                     isRunning = uiState.relayEnabled,
                     isOnline = isOnline,
+                    deliveryPulseKey = deliveryPulseKey,
                     onClick = {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSetRelayEnabled(!uiState.relayEnabled)
@@ -219,14 +233,22 @@ fun ConduitHomeScreen(
 
                 Spacer(modifier = Modifier.height(26.dp))
 
-                Text(
-                    text = conduitStatusTitle(uiState),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = ConduitPrimaryBg,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = conduitStatusTitle(uiState),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = ConduitPrimaryBg,
+                    )
+                    if (isConnecting) {
+                        StaggeredBreathingDots()
+                    }
+                }
 
                 val todayCount = countTodayRelays(uiState)
                 if (todayCount > 0) {
@@ -510,9 +532,52 @@ private fun ConduitTopIconButton(
 }
 
 @Composable
+private fun StaggeredBreathingDots() {
+    val transition = rememberInfiniteTransition(label = "BreathingDots")
+    val firstAlpha by transition.animateFloat(
+        initialValue = 0.30f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "Dot1",
+    )
+    val secondAlpha by transition.animateFloat(
+        initialValue = 0.30f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600, delayMillis = 200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "Dot2",
+    )
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(ConduitSignal.copy(alpha = firstAlpha)),
+        )
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(ConduitSignal.copy(alpha = secondAlpha)),
+        )
+    }
+}
+
+@Composable
 private fun PhysicalConduitBridge(
     isRunning: Boolean,
     isOnline: Boolean,
+    deliveryPulseKey: Int,
     onClick: () -> Unit,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "ConduitPulse")
@@ -525,6 +590,37 @@ private fun PhysicalConduitBridge(
         ),
         label = "PulseFraction",
     )
+
+    val macNodeScale = remember { Animatable(1f) }
+    val haloProgress = remember { Animatable(1f) }
+    LaunchedEffect(deliveryPulseKey) {
+        if (deliveryPulseKey > 0) {
+            haloProgress.snapTo(0f)
+            macNodeScale.animateTo(
+                targetValue = 1.09f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+            macNodeScale.animateTo(
+                targetValue = 1.0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+    }
+    LaunchedEffect(deliveryPulseKey) {
+        if (deliveryPulseKey > 0) {
+            haloProgress.snapTo(0f)
+            haloProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+            )
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -614,22 +710,41 @@ private fun PhysicalConduitBridge(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = if (isOnline) ConduitSignal.copy(alpha = 0.08f) else ConduitSurface,
-            border = BorderStroke(
-                1.dp,
-                if (isOnline) ConduitSignal.copy(alpha = 0.36f) else ConduitBorder,
-            ),
+        Box(
             modifier = Modifier.size(58.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Filled.LaptopMac,
-                    contentDescription = null,
-                    tint = if (isOnline) ConduitSignal else ConduitPrimaryBg.copy(alpha = 0.42f),
-                    modifier = Modifier.size(24.dp),
+            if (haloProgress.value < 0.99f) {
+                val ringScale = 1f + haloProgress.value * 0.45f
+                val ringAlpha = (1f - haloProgress.value) * 0.45f
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .scale(ringScale)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(ConduitSignal.copy(alpha = ringAlpha * 0.35f)),
                 )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (isOnline) ConduitSignal.copy(alpha = 0.08f) else ConduitSurface,
+                border = BorderStroke(
+                    1.dp,
+                    if (isOnline) ConduitSignal.copy(alpha = 0.36f) else ConduitBorder,
+                ),
+                modifier = Modifier
+                    .size(58.dp)
+                    .scale(macNodeScale.value),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.LaptopMac,
+                        contentDescription = null,
+                        tint = if (isOnline) ConduitSignal else ConduitPrimaryBg.copy(alpha = 0.42f),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
     }

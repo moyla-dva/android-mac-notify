@@ -45,13 +45,8 @@ final class ConduitHUDPanelPresenter {
         targetPanel.setContentSize(fittingSize)
         positionTopCenter(panel: targetPanel, size: fittingSize)
 
-        targetPanel.alphaValue = 0
+        targetPanel.alphaValue = 1
         targetPanel.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            targetPanel.animator().alphaValue = 1
-        }
 
         scheduleAutoDismiss(after: item.autoDismissDuration, expectedID: currentID)
     }

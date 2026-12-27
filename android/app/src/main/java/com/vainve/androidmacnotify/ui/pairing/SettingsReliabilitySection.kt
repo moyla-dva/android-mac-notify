@@ -1,5 +1,7 @@
 package com.vainve.androidmacnotify.ui.pairing
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,13 +15,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -89,7 +94,7 @@ internal fun ReliabilitySettingsSection(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 ReliabilityRowItem(
-                    icon = Icons.Default.Notifications,
+                    icon = Icons.Default.NotificationsActive,
                     title = "前台常驻通知",
                     status = if (systemReliability.postNotificationsGranted) "已允许" else "待允许",
                     isReady = systemReliability.postNotificationsGranted,
@@ -121,6 +126,16 @@ private fun ReliabilityRowItem(
     actionLabel: String?,
     onAction: () -> Unit,
 ) {
+    val iconTint by animateColorAsState(
+        targetValue = if (isReady) {
+            MaterialTheme.colorScheme.secondary
+        } else {
+            MaterialTheme.colorScheme.tertiary
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "PermissionIconTint",
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -132,13 +147,9 @@ private fun ReliabilityRowItem(
             modifier = Modifier.weight(1f),
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = if (isReady) Icons.Default.CheckCircle else icon,
                 contentDescription = null,
-                tint = if (isReady) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                tint = iconTint,
                 modifier = Modifier.size(18.dp),
             )
             Column {
@@ -163,8 +174,8 @@ private fun ReliabilityRowItem(
             if (actionLabel != null) {
                 OutlinedButton(
                     onClick = onAction,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.height(30.dp),
                 ) {
                     Text(actionLabel, style = MaterialTheme.typography.labelSmall)

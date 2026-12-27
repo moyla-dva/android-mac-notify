@@ -156,15 +156,24 @@ struct StatusMenuView: View {
                 .padding(.vertical, 16)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.white.opacity(isDropCardHovered ? 0.08 : 0.045))
+                        .fill(
+                            isDropTargeted
+                                ? RelayMacTheme.accent.opacity(0.11)
+                                : Color.white.opacity(isDropCardHovered ? 0.08 : 0.045)
+                        )
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(
-                            Color.white.opacity(isDropCardHovered ? 0.24 : 0.13),
-                            style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+                            isDropTargeted
+                                ? RelayMacTheme.accent.opacity(0.72)
+                                : Color.white.opacity(isDropCardHovered ? 0.24 : 0.13),
+                            style: StrokeStyle(lineWidth: isDropTargeted ? 1.5 : 1, dash: [4, 3])
                         )
                 )
+                .scaleEffect(isDropTargeted ? 1.018 : 1.0)
+                .animation(.easeOut(duration: 0.18), value: isDropTargeted)
+                .animation(.easeOut(duration: 0.15), value: isDropCardHovered)
             }
             .buttonStyle(ConduitTactileButtonStyle())
             .onHover { isDropCardHovered = $0 }
@@ -235,31 +244,59 @@ struct StatusMenuView: View {
     }
 
     private var outboundQueuePill: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(RelayMacTheme.accent)
-                .frame(width: 6, height: 6)
+        let count = appState.pendingOutboundFiles.count
+        let firstRecord = appState.pendingOutboundFiles.first
+        let totalBytes = appState.pendingOutboundFiles.reduce(Int64(0)) { $0 + max(0, $1.size) }
+        let formattedSize = totalBytes > 0
+            ? ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
+            : nil
 
-            let count = appState.pendingOutboundFiles.count
-            let firstName = appState.pendingOutboundFiles.first?.fileName ?? ""
-            Text(count == 1 ? firstName : "\(count) 个文件")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.middle)
+        return HStack(spacing: 9) {
+            Group {
+                if count == 1, let path = firstRecord?.path {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                } else {
+                    Image(systemName: "doc.on.doc")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(RelayMacTheme.accent)
+                }
+            }
+            .frame(width: 22, height: 22)
+            .padding(2)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(count == 1 ? (firstRecord?.fileName ?? "文件") : "\(count) 个文件")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                if let formattedSize {
+                    Text(formattedSize)
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(RelayMacTheme.secondaryText)
+                }
+            }
 
             Spacer(minLength: 6)
 
-            Text("等待手机接收")
-                .font(.system(size: 11))
+            Text("待接收")
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(RelayMacTheme.accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(RelayMacTheme.accent.opacity(0.14), in: Capsule())
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(RelayMacTheme.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(RelayMacTheme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(RelayMacTheme.accent.opacity(0.22), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(RelayMacTheme.accent.opacity(0.24), lineWidth: 1)
         )
     }
 

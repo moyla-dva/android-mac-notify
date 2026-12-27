@@ -38,6 +38,9 @@ struct ConduitHUDView: View {
     let onSecondaryAction: () -> Void
     let onHoverChanged: (Bool) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasEntered = false
+    @State private var notchGlowOpacity: Double = 0
     @State private var countdownProgress: CGFloat = 1.0
     @State private var imageThumbnail: NSImage?
     @State private var cachedFileExists = false
@@ -63,11 +66,28 @@ struct ConduitHUDView: View {
         .background(
             VisualEffectView(material: .hudWindow, blendingMode: .behindWindow, state: .active)
                 .overlay(Color.black.opacity(0.32))
+                .overlay(alignment: .top) {
+                    // Subtle notch radial emerald light bloom on arrival (Notch Light Animation craft)
+                    RadialGradient(
+                        colors: [
+                            RelayMacTheme.accent.opacity(0.24 * notchGlowOpacity),
+                            RelayMacTheme.accent.opacity(0.06 * notchGlowOpacity),
+                            Color.clear
+                        ],
+                        center: .top,
+                        startRadius: 2,
+                        endRadius: 110
+                    )
+                    .allowsHitTesting(false)
+                }
         )
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                .strokeBorder(
+                    Color.white.opacity(0.16 + 0.08 * notchGlowOpacity),
+                    lineWidth: 1
+                )
         )
         .overlay(alignment: .bottom) {
             if case .verificationCode = item {
@@ -83,12 +103,31 @@ struct ConduitHUDView: View {
             }
         }
         .shadow(color: .black.opacity(0.42), radius: 22, x: 0, y: 12)
+        .offset(y: (hasEntered || reduceMotion) ? 0 : -10)
+        .scaleEffect((hasEntered || reduceMotion) ? 1.0 : 0.94)
+        .opacity(hasEntered ? 1.0 : 0.0)
         .padding(14)
         .onHover { hovering in
             onHoverChanged(hovering)
         }
         .onAppear {
             countdownProgress = 1.0
+            if reduceMotion {
+                hasEntered = true
+            } else {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                    hasEntered = true
+                }
+                withAnimation(.easeOut(duration: 0.18)) {
+                    notchGlowOpacity = 1.0
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(220))
+                    withAnimation(.easeOut(duration: 0.95)) {
+                        notchGlowOpacity = 0.0
+                    }
+                }
+            }
             if case .verificationCode = item {
                 withAnimation(.linear(duration: 4.8)) {
                     countdownProgress = 0.0
