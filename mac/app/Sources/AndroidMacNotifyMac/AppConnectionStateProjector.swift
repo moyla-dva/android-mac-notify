@@ -8,7 +8,7 @@ struct AppConnectionProjection: Equatable, Sendable {
 struct AppConnectionStateProjector: Sendable {
     let staleTimeoutMillis: Int64
 
-    init(staleTimeoutMillis: Int64 = 45_000) {
+    init(staleTimeoutMillis: Int64 = 150_000) {
         self.staleTimeoutMillis = staleTimeoutMillis
     }
 

@@ -38,7 +38,7 @@ struct LocalDeviceRegistry: Sendable {
         for deviceId: String,
         receiverState: RelayState,
         now: Int64,
-        connectedTimeoutMillis: Int64 = 45_000
+        connectedTimeoutMillis: Int64 = 150_000
     ) -> String {
         guard let device = registeredDevicesById[deviceId] else {
             return "unpaired"

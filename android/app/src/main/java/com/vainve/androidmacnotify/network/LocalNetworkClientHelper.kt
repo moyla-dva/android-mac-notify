@@ -80,6 +80,7 @@ object LocalNetworkClientHelper {
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)
+                .pingInterval(45, TimeUnit.SECONDS)
                 .build()
         }
 
@@ -93,6 +94,7 @@ object LocalNetworkClientHelper {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS) // Infinite read timeout for WS connections
             .writeTimeout(10, TimeUnit.SECONDS)
+            .pingInterval(45, TimeUnit.SECONDS)
             .build()
     }
 }

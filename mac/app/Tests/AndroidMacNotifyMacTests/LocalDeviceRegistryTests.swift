@@ -36,11 +36,12 @@ struct LocalDeviceRegistryTests {
 
         #expect(registry.sessionState(for: "missing", receiverState: .active, now: 1_000) == "unpaired")
         #expect(registry.sessionState(for: "android-test", receiverState: .paused, now: 1_000) == "mac_paused")
-        #expect(registry.sessionState(for: "android-test", receiverState: .active, now: 46_001) == "disconnected_retrying")
+        #expect(registry.sessionState(for: "android-test", receiverState: .active, now: 46_001) == "connected")
+        #expect(registry.sessionState(for: "android-test", receiverState: .active, now: 151_001) == "disconnected_retrying")
 
-        registry.updateLastSeen(for: "android-test", at: 46_001, relayState: .paused)
+        registry.updateLastSeen(for: "android-test", at: 151_001, relayState: .paused)
 
-        #expect(registry.sessionState(for: "android-test", receiverState: .active, now: 46_001) == "paused")
+        #expect(registry.sessionState(for: "android-test", receiverState: .active, now: 151_001) == "paused")
     }
 
     @Test

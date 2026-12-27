@@ -1,7 +1,12 @@
 package com.vainve.androidmacnotify.notify
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.content.ContextCompat
 import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.AppConfigStore
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
@@ -36,6 +41,7 @@ class NotificationRelayService : NotificationListenerService() {
         const val RETRY_MAX_ATTEMPTS = 24
         const val PENDING_FLUSH_MIN_INTERVAL_MILLIS = 30_000L
         const val SERVICE_ACTIVE_RECORD_MIN_INTERVAL_MILLIS = 30_000L
+        const val SCREEN_WAKE_SYNC_COOLDOWN_MILLIS = 5_000L
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -49,6 +55,7 @@ class NotificationRelayService : NotificationListenerService() {
     private lateinit var relayApi: RelayApi
     private val pendingFlushMutex = Mutex()
     private val retryLock = Any()
+    private var screenWakeReceiverRegistered = false
     @Volatile
     private var retryJob: Job? = null
     @Volatile
@@ -57,6 +64,15 @@ class NotificationRelayService : NotificationListenerService() {
     private var lastPendingFlushAt: Long = 0L
     @Volatile
     private var lastServiceActiveRecordedAt: Long = 0L
+    @Volatile
+    private var lastScreenWakeSyncAt: Long = 0L
+
+    private val screenWakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_SCREEN_ON) return
+            handleScreenWake()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -152,14 +168,59 @@ class NotificationRelayService : NotificationListenerService() {
         }
         heartbeatCoordinator.start()
         outboundSyncCoordinator.start()
+        registerScreenWakeReceiver()
     }
 
     override fun onDestroy() {
+        unregisterScreenWakeReceiver()
         endpointResolver.stop()
         outboundSyncCoordinator.stop()
         networkCallback.unregister()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private fun registerScreenWakeReceiver() {
+        if (screenWakeReceiverRegistered) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                applicationContext,
+                screenWakeReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_ON),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+            screenWakeReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterScreenWakeReceiver() {
+        if (!screenWakeReceiverRegistered) return
+        runCatching {
+            applicationContext.unregisterReceiver(screenWakeReceiver)
+        }
+        screenWakeReceiverRegistered = false
+    }
+
+    private fun handleScreenWake() {
+        val now = System.currentTimeMillis()
+        if (now - lastScreenWakeSyncAt < SCREEN_WAKE_SYNC_COOLDOWN_MILLIS) return
+        lastScreenWakeSyncAt = now
+
+        serviceScope.launch {
+            val config = currentConfig()
+            if (!config.relayEnabled || config.deviceToken.isNullOrBlank()) return@launch
+            val outcome = heartbeatCoordinator.sendAndUpdateStatus(config, forceFlushPending = true)
+            if (outcome == HeartbeatOutcome.TemporaryFailure) {
+                endpointResolver.onHeartbeatTemporarilyFailed()
+                schedulePendingRetry()
+            } else if (outcome == HeartbeatOutcome.Ready) {
+                macOutboundFileCoordinator.syncOnce(
+                    receiveAutomatically = true,
+                    showChecking = false,
+                    quietWhenUnavailable = true,
+                )
+            }
+        }
     }
 
     override fun onListenerConnected() {

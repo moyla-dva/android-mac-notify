@@ -25,6 +25,7 @@ actor LocalServer {
     private let usesTLS: Bool
     private var realtimeConnections = LocalRealtimeConnectionRegistry()
     private var keepAliveTask: Task<Void, Never>?
+    private var lastRealtimeHeartbeatEmitByDeviceId: [String: Int64] = [:]
 
     init(
         macDeviceId: String = LocalServerRuntime.generateMacDeviceId(),
@@ -117,7 +118,7 @@ actor LocalServer {
         if keepAliveTask == nil {
             keepAliveTask = Task { [weak self] in
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    try? await Task.sleep(nanoseconds: 45_000_000_000)
                     guard !Task.isCancelled else { break }
                     await self?.sendKeepAlives()
                 }
@@ -549,6 +550,7 @@ actor LocalServer {
             try await sendRawData(Data(handshakeResponse.utf8), on: connection)
 
             let id = realtimeConnections.insertWebSocket(connection, deviceId: deviceId)
+            recordRealtimeLiveness(deviceId: deviceId)
 
             connection.stateUpdateHandler = { [weak self] state in
                 switch state {
@@ -562,7 +564,7 @@ actor LocalServer {
             }
 
             Task { [weak self] in
-                await self?.readWebSocketFrames(id: id, connection: connection)
+                await self?.readWebSocketFrames(id: id, deviceId: deviceId, connection: connection)
             }
         } catch {
             await responder.sendErrorResponse(for: error, on: connection)
@@ -570,7 +572,19 @@ actor LocalServer {
         }
     }
 
-    private func readWebSocketFrames(id: UUID, connection: NWConnection) async {
+    private func recordRealtimeLiveness(deviceId: String) {
+        let now = runtime.nowMillis()
+        guard routingState.sessionStore.deviceRegistry.updateLastSeen(for: deviceId, at: now) != nil else {
+            return
+        }
+        let lastEmitted = lastRealtimeHeartbeatEmitByDeviceId[deviceId] ?? 0
+        if now - lastEmitted >= 15_000 {
+            lastRealtimeHeartbeatEmitByDeviceId[deviceId] = now
+            emit(.heartbeat(deviceId: deviceId, at: now))
+        }
+    }
+
+    private func readWebSocketFrames(id: UUID, deviceId: String, connection: NWConnection) async {
         var buffer = Data()
         while true {
             do {
@@ -586,16 +600,20 @@ actor LocalServer {
                         connection.cancel()
                         return
                     case .ping:
+                        recordRealtimeLiveness(deviceId: deviceId)
                         try? await sendWebSocketFrame(
                             opcode: LocalWebSocketOpcode.pong.rawValue,
                             payload: frame.payload,
                             on: connection
                         )
+                    case .pong:
+                        recordRealtimeLiveness(deviceId: deviceId)
                     case .text:
+                        recordRealtimeLiveness(deviceId: deviceId)
                         if let text = String(data: frame.payload, encoding: .utf8) {
                             await handleWebSocketMessage(text: text, on: connection)
                         }
-                    case .pong, .none:
+                    case .none:
                         break
                     }
                 }
