@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.vainve.androidmacnotify.data.AppConfigStore
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
+import com.vainve.androidmacnotify.network.LocalLanInterfaceFilter
 import com.vainve.androidmacnotify.network.LocalNetworkClientHelper
 import com.vainve.androidmacnotify.ui.transfer.MacOutboundFileCoordinator
 import kotlinx.coroutines.*
@@ -45,6 +46,8 @@ internal class RelayWebSocketService(
                 configStore.configFlow,
                 networkCallback.networkStateFlow
             ) { config, networkState ->
+                val reachableOverPrivateLan = config.macReachabilityStatus == MacReachabilityStatus.Reachable &&
+                    LocalLanInterfaceFilter.isPrivateLanIpv4(config.host)
                 RelayWebSocketConnectionConfig(
                     host = config.host,
                     port = config.port,
@@ -53,7 +56,7 @@ internal class RelayWebSocketService(
                     isAuthFailed = config.macReachabilityStatus == MacReachabilityStatus.AuthFailed,
                     tlsSha256Fingerprint = config.tlsSha256Fingerprint,
                     isWifi = networkState.isWifi,
-                    hasLocalNetworkRoute = networkState.hasLocalNetworkRoute,
+                    hasLocalNetworkRoute = networkState.hasLocalNetworkRoute || reachableOverPrivateLan,
                     networkRouteKey = networkState.routeKey,
                 )
             }

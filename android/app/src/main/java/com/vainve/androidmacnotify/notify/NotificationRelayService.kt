@@ -1,6 +1,7 @@
 package com.vainve.androidmacnotify.notify
 
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -231,6 +232,13 @@ class NotificationRelayService : NotificationListenerService() {
             if (outcome == HeartbeatOutcome.TemporaryFailure) {
                 schedulePendingRetry()
             }
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        runCatching {
+            requestRebind(ComponentName(this, NotificationRelayService::class.java))
         }
     }
 

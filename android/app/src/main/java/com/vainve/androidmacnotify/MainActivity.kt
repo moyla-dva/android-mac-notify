@@ -1,9 +1,11 @@
 package com.vainve.androidmacnotify
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.service.notification.NotificationListenerService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -113,6 +115,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         pairingViewModel.refreshSystemReliabilityStatus()
+        if (pairingViewModel.uiState.value.systemReliability.notificationAccessEnabled) {
+            runCatching {
+                NotificationListenerService.requestRebind(
+                    ComponentName(this, com.vainve.androidmacnotify.notify.NotificationRelayService::class.java),
+                )
+            }
+        }
         pairingViewModel.refreshConnectionStatus()
     }
 }

@@ -86,21 +86,31 @@ class RelayWebSocketServiceTest {
     }
 
     @Test
-    fun localLanInterfaceFilter_allowsWifiAndHotspotAndRejectsCellularAndVpn() {
+    fun localLanInterfaceFilter_allowsWifiAndOemHotspotAndRejectsCellularAndVpn() {
         assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("wlan0"))
         assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("swlan0"))
         assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("ap0"))
         assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("softap0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("br0"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("wl0.1"))
+        assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("hisi_ap0"))
         assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("rndis0"))
         assertTrue(LocalLanInterfaceFilter.isAllowedLanInterfaceName("eth0"))
 
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("rmnet_data0"))
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("ccmni0"))
+        assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("seth_lte0"))
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("pdp0"))
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("tun0"))
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("wg0"))
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("ppp0"))
         assertFalse(LocalLanInterfaceFilter.isAllowedLanInterfaceName("lo"))
+
+        assertTrue(LocalLanInterfaceFilter.isPrivateLanIpv4("192.168.43.158"))
+        assertTrue(LocalLanInterfaceFilter.isPrivateLanIpv4("10.0.0.5"))
+        assertTrue(LocalLanInterfaceFilter.isPrivateLanIpv4("172.20.10.2"))
+        assertFalse(LocalLanInterfaceFilter.isPrivateLanIpv4("172.32.0.1"))
+        assertFalse(LocalLanInterfaceFilter.isPrivateLanIpv4("8.8.8.8"))
     }
 
     @Test

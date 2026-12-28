@@ -5,19 +5,32 @@ import java.net.NetworkInterface
 
 internal object LocalLanInterfaceFilter {
     private val blockedPrefixes = listOf(
-        "rmnet", "ccmni", "pdp", "wwan", "clat",
+        "rmnet", "ccmni", "pdp", "wwan", "clat", "seth_lte",
         "tun", "tap", "ppp", "wg", "ipsec", "v4-", "dummy", "lo",
     )
 
-    private val allowedPrefixes = listOf(
-        "wlan", "swlan", "ap", "softap", "wifi", "rndis", "usb", "eth", "p2p", "bt-pan",
-    )
-
+    /**
+     * Excludes known cellular data, VPN, and tunnel interfaces while allowing all local
+     * Wi-Fi, SoftAP/hotspot (including OEM-specific Huawei/HiSilicon bridge names like
+     * `br0`, `wl0`, `hisi*`), USB tethering, and Ethernet interfaces.
+     */
     fun isAllowedLanInterfaceName(name: String): Boolean {
         val normalized = name.trim().lowercase()
         if (normalized.isEmpty()) return false
-        if (blockedPrefixes.any { normalized.startsWith(it) }) return false
-        return allowedPrefixes.any { normalized.startsWith(it) }
+        return blockedPrefixes.none { normalized.startsWith(it) }
+    }
+
+    fun isPrivateLanIpv4(host: String): Boolean {
+        val parts = host.trim().split('.')
+        if (parts.size != 4) return false
+        val octets = parts.map { it.toIntOrNull() ?: return false }
+        if (octets.any { it !in 0..255 }) return false
+        return when (octets[0]) {
+            10 -> true
+            172 -> octets[1] in 16..31
+            192 -> octets[1] == 168
+            else -> false
+        }
     }
 
     fun collectLocalLanIpv4Addresses(): List<String> {
