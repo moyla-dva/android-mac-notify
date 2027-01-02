@@ -29,6 +29,10 @@ private final class AndroidMacNotifyMacAppDelegate: NSObject, NSApplicationDeleg
         }
         appState.enqueueOutboundFiles(urls)
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        false
+    }
 }
 
 @main
@@ -44,11 +48,10 @@ struct AndroidMacNotifyMacApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Android Mac Notify", id: "main") {
-            MainWindowView(appState: appState)
+        Settings {
+            SettingsView(appState: appState)
+                .frame(minWidth: 420, minHeight: 280)
         }
-        .defaultSize(width: 660, height: 500)
-        .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("设置...") {
@@ -59,7 +62,7 @@ struct AndroidMacNotifyMacApp: App {
 
             CommandMenu("Notify") {
                 Button("显示接力记录") {
-                    MainWindowPresenter.show()
+                    MainWindowPresenter.show(appState: appState)
                 }
                 .keyboardShortcut("1", modifiers: .command)
 
@@ -67,11 +70,6 @@ struct AndroidMacNotifyMacApp: App {
                     SettingsWindowPresenter.show(appState: appState)
                 }
             }
-        }
-
-        Settings {
-            SettingsView(appState: appState)
-                .frame(minWidth: 420, minHeight: 280)
         }
     }
 }

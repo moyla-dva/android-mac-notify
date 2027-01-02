@@ -35,6 +35,11 @@ final class StatusBarController: NSObject {
         let hostingController = NSHostingController(
             rootView: StatusMenuView(
                 appState: appState,
+                onChooseOutboundFiles: { [weak self] in
+                    Task { @MainActor [weak self] in
+                        self?.presentOutboundFileChooser()
+                    }
+                },
                 onShowMainWindow: { [weak self] in
                     Task { @MainActor [weak self] in
                         self?.presentMainWindow()
@@ -261,6 +266,12 @@ final class StatusBarController: NSObject {
     private func presentMainWindow() {
         performWindowActionAfterClosingPopover {
             MainWindowPresenter.show(appState: self.appState)
+        }
+    }
+
+    private func presentOutboundFileChooser() {
+        performWindowActionAfterClosingPopover {
+            self.appState?.chooseOutboundFilesForAndroid()
         }
     }
 

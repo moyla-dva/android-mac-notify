@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct StatusMenuView: View {
     @ObservedObject var appState: AppState
+    let onChooseOutboundFiles: (() -> Void)?
     let onShowMainWindow: () -> Void
     let onQuit: () -> Void
 
@@ -14,10 +15,12 @@ struct StatusMenuView: View {
 
     init(
         appState: AppState,
+        onChooseOutboundFiles: (() -> Void)? = nil,
         onShowMainWindow: @escaping () -> Void = { MainWindowPresenter.show() },
         onQuit: @escaping () -> Void = { NSApplication.shared.terminate(nil) }
     ) {
         self.appState = appState
+        self.onChooseOutboundFiles = onChooseOutboundFiles
         self.onShowMainWindow = onShowMainWindow
         self.onQuit = onQuit
     }
@@ -137,7 +140,11 @@ struct StatusMenuView: View {
     private var sendHeroSection: some View {
         VStack(spacing: 8) {
             Button {
-                appState.chooseOutboundFilesForAndroid()
+                if let onChooseOutboundFiles {
+                    onChooseOutboundFiles()
+                } else {
+                    appState.chooseOutboundFilesForAndroid()
+                }
             } label: {
                 VStack(spacing: 5) {
                     Image(systemName: "arrow.up.circle")

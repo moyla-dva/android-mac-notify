@@ -25,7 +25,7 @@ enum SettingsWindowPresenter {
             backing: .buffered,
             defer: false
         )
-        window.title = "Android Mac Notify"
+        window.title = "设置 · Android Mac Notify"
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
         window.identifier = NSUserInterfaceItemIdentifier("AndroidMacNotifySettingsWindow")
@@ -66,49 +66,46 @@ private final class SettingsWindowLifecycleDelegate: NSObject, NSWindowDelegate 
 
 @MainActor
 enum MainWindowPresenter {
-    private static weak var fallbackMainWindow: NSWindow?
+    private static let mainWindowIdentifier = NSUserInterfaceItemIdentifier("AndroidMacNotifyMainWindow")
+    private static var mainWindow: NSWindow?
 
     static func show(appState: AppState? = nil) {
-        if let mainWindow = NSApplication.shared.windows.first(where: { $0.title == "Android Mac Notify" }) {
-            if mainWindow.isMiniaturized {
-                mainWindow.deminiaturize(nil)
+        if let existingWindow = mainWindow
+            ?? NSApplication.shared.windows.first(where: { $0.identifier == mainWindowIdentifier }) {
+            mainWindow = existingWindow
+            if existingWindow.isMiniaturized {
+                existingWindow.deminiaturize(nil)
             }
-            mainWindow.makeKeyAndOrderFront(nil)
+            existingWindow.makeKeyAndOrderFront(nil)
+            existingWindow.orderFrontRegardless()
             NSApplication.shared.activate(ignoringOtherApps: true)
             return
         }
 
         guard let appState else {
-            NSApplication.shared.activate(ignoringOtherApps: true)
-            return
-        }
-
-        if let fallbackMainWindow {
-            if fallbackMainWindow.isMiniaturized {
-                fallbackMainWindow.deminiaturize(nil)
-            }
-            fallbackMainWindow.makeKeyAndOrderFront(nil)
-            NSApplication.shared.activate(ignoringOtherApps: true)
             return
         }
 
         let hostingController = NSHostingController(rootView: MainWindowView(appState: appState))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 860, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 660, height: 500),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
+        window.identifier = mainWindowIdentifier
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.styleMask.insert(.fullSizeContentView)
         window.title = "Android Mac Notify"
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.moveToActiveSpace)
         window.setFrameAutosaveName("AndroidMacNotifyMainWindow")
         window.center()
-        fallbackMainWindow = window
+        mainWindow = window
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 }

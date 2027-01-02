@@ -44,14 +44,15 @@ final class AppOutboundFileCommandController {
     }
 
     private static func chooseFilesWithPanel() -> [URL]? {
-        NSApplication.shared.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.prompt = "加入发送队列"
         panel.message = "选择要让 Android 手机接收的文件"
+        panel.level = .floating
 
+        NSApplication.shared.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK else {
             return nil
         }
