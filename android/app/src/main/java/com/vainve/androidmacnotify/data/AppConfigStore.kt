@@ -49,6 +49,7 @@ open class AppConfigStore(private val context: Context) {
         val isCheckingMacOutboundFiles = booleanPreferencesKey("is_checking_mac_outbound_files")
         val isReceivingMacOutboundFile = booleanPreferencesKey("is_receiving_mac_outbound_file")
         val macOutboundStatus = stringPreferencesKey("mac_outbound_status")
+        val lastSavedMacOutboundFile = stringPreferencesKey("last_saved_mac_outbound_file")
         val tlsSha256Fingerprint = stringPreferencesKey("tls_sha256_fingerprint")
         val pairedWifiSsid = stringPreferencesKey("paired_wifi_ssid")
         val latestNotificationSkipDiagnostic = stringPreferencesKey("latest_notification_skip_diagnostic")
@@ -74,6 +75,9 @@ open class AppConfigStore(private val context: Context) {
                 isCheckingMacOutboundFiles = preferences[Keys.isCheckingMacOutboundFiles] ?: false,
                 isReceivingMacOutboundFile = preferences[Keys.isReceivingMacOutboundFile] ?: false,
                 macOutboundStatus = preferences[Keys.macOutboundStatus],
+                lastSavedMacOutboundFile = AppConfigCodecs.decodeLastSavedMacOutboundFile(
+                    preferences[Keys.lastSavedMacOutboundFile]
+                ),
                 tlsSha256Fingerprint = preferences[Keys.tlsSha256Fingerprint],
                 pairedWifiSsid = preferences[Keys.pairedWifiSsid],
                 latestNotificationSkipDiagnostic = AppConfigCodecs.decodeNotificationRelaySkipDiagnostic(
@@ -247,6 +251,7 @@ open class AppConfigStore(private val context: Context) {
             preferences[Keys.isReceivingMacOutboundFile] = false
             preferences.remove(Keys.pendingMacOutboundFiles)
             preferences.remove(Keys.macOutboundStatus)
+            preferences.remove(Keys.lastSavedMacOutboundFile)
         }
     }
 
@@ -270,6 +275,22 @@ open class AppConfigStore(private val context: Context) {
         context.dataStore.edit { preferences ->
             val current = AppConfigCodecs.decodePendingNotificationEvents(preferences[Keys.pendingNotificationEvents].orEmpty())
             val next = current.filterNot { it.eventId == eventId }
+            if (next.isEmpty()) {
+                preferences.remove(Keys.pendingNotificationEvents)
+            } else {
+                preferences[Keys.pendingNotificationEvents] = AppConfigCodecs.encodePendingNotificationEvents(next)
+            }
+        }
+    }
+
+    suspend fun pruneExpiredPendingNotifications(cutoffPostedAt: Long) {
+        context.dataStore.edit { preferences ->
+            val current = AppConfigCodecs.decodePendingNotificationEvents(preferences[Keys.pendingNotificationEvents].orEmpty())
+            if (current.isEmpty()) return@edit
+            val next = current.filter { event ->
+                event.postedAt <= 0L || event.postedAt >= cutoffPostedAt
+            }
+            if (next.size == current.size) return@edit
             if (next.isEmpty()) {
                 preferences.remove(Keys.pendingNotificationEvents)
             } else {
@@ -344,6 +365,7 @@ open class AppConfigStore(private val context: Context) {
         isReceiving: Boolean? = null,
         status: String? = null,
         clearStatus: Boolean = false,
+        lastSavedFile: LastSavedMacOutboundFile? = null,
     ) {
         context.dataStore.edit { preferences ->
             pendingFiles?.let {
@@ -357,8 +379,13 @@ open class AppConfigStore(private val context: Context) {
             }
             if (clearStatus) {
                 preferences.remove(Keys.macOutboundStatus)
+                preferences.remove(Keys.lastSavedMacOutboundFile)
             } else if (status != null) {
                 preferences[Keys.macOutboundStatus] = status
+            }
+            if (!clearStatus && lastSavedFile != null) {
+                preferences[Keys.lastSavedMacOutboundFile] =
+                    AppConfigCodecs.encodeLastSavedMacOutboundFile(lastSavedFile)
             }
         }
     }

@@ -71,17 +71,21 @@ class PairingViewModel(application: Application) : AndroidViewModel(application)
         targetName = ::targetName,
         onMacReachabilityChanged = ::recordMacReachability,
     )
+    private val latestSavedMacFileRef =
+        java.util.concurrent.atomic.AtomicReference<com.vainve.androidmacnotify.ui.transfer.SavedMacOutboundFile?>(null)
     private val macOutboundFileCoordinator = MacOutboundFileCoordinator(
         client = RelayMacOutboundFileClient(relayApi),
         saveDownloadedFile = MacOutboundFileReceiver(
             context = application,
             onFileSaved = { saved ->
+                latestSavedMacFileRef.set(saved)
                 com.vainve.androidmacnotify.notify.MacReceivedItemNotifier.notifyFileReceived(application, saved)
             },
         )::save,
         configStore = configStore,
         cacheDir = application.cacheDir,
         scope = viewModelScope,
+        latestSavedFileMetadata = latestSavedMacFileRef::get,
     )
     private val pairingRegistrationCoordinator = PairingRegistrationCoordinator(
         pairingApi = PairingApi(),

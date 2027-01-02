@@ -48,6 +48,33 @@ internal object AppConfigCodecs {
         }.getOrDefault(emptyList())
     }
 
+    fun encodeLastSavedMacOutboundFile(file: LastSavedMacOutboundFile): String {
+        return JSONObject()
+            .put("fileName", file.fileName)
+            .put("contentUri", file.contentUri.orEmpty())
+            .put("mimeType", file.mimeType.orEmpty())
+            .put("savedAt", file.savedAt)
+            .put("savedCount", file.savedCount.coerceAtLeast(1))
+            .toString()
+    }
+
+    fun decodeLastSavedMacOutboundFile(rawJson: String?): LastSavedMacOutboundFile? {
+        if (rawJson.isNullOrBlank()) return null
+
+        return runCatching {
+            val item = JSONObject(rawJson)
+            val fileName = item.optString("fileName")
+            if (fileName.isBlank()) return null
+            LastSavedMacOutboundFile(
+                fileName = fileName,
+                contentUri = item.optString("contentUri").takeIf { it.isNotBlank() },
+                mimeType = item.optString("mimeType").takeIf { it.isNotBlank() },
+                savedAt = item.optLong("savedAt"),
+                savedCount = item.optInt("savedCount", 1).coerceAtLeast(1),
+            )
+        }.getOrNull()
+    }
+
     fun encodePendingNotificationEvents(events: List<PendingNotificationEvent>): String {
         val array = JSONArray()
         events.forEach { event ->

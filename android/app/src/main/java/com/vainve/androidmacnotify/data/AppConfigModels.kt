@@ -18,6 +18,7 @@ data class AppConfig(
     val isCheckingMacOutboundFiles: Boolean = false,
     val isReceivingMacOutboundFile: Boolean = false,
     val macOutboundStatus: String? = null,
+    val lastSavedMacOutboundFile: LastSavedMacOutboundFile? = null,
     val tlsSha256Fingerprint: String? = null,
     val pairedWifiSsid: String? = null,
     val latestNotificationSkipDiagnostic: NotificationRelaySkipDiagnostic? = null,
@@ -93,4 +94,12 @@ data class MacOutboundFileUi(
     val size: Long,
     val mimeType: String?,
     val createdAt: Long,
+)
+
+data class LastSavedMacOutboundFile(
+    val fileName: String,
+    val contentUri: String?,
+    val mimeType: String?,
+    val savedAt: Long,
+    val savedCount: Int = 1,
 )

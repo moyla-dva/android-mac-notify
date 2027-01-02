@@ -11,6 +11,7 @@ data class AndroidNotificationRelayInput(
 enum class AndroidNotificationRelayDecisionReason {
     EmptyContent,
     OngoingSystemState,
+    NonOtpPickupCode,
     RelayActionSignal,
     NoExecutableRelayAction,
 }
@@ -41,6 +42,9 @@ object AndroidNotificationRelayGate {
         }
         if (input.isOngoing) {
             return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.OngoingSystemState)
+        }
+        if (containsNonOtpServiceSignal(title, text)) {
+            return AndroidNotificationRelayDecision(false, AndroidNotificationRelayDecisionReason.NonOtpPickupCode)
         }
         if (hasVerificationCodeSignal(title, text)) {
             return AndroidNotificationRelayDecision(true, AndroidNotificationRelayDecisionReason.RelayActionSignal)
@@ -102,8 +106,19 @@ object AndroidNotificationRelayGate {
         return replace(fullUrlRegex, " ").replace(bareDomainRegex, " ")
     }
 
+    private fun containsNonOtpServiceSignal(title: String, text: String): Boolean {
+        val combined = listOf(title, text)
+            .filter { it.isNotBlank() }
+            .joinToString(separator = " ")
+        return combined.isNotBlank() && nonOtpExclusionRegex.containsMatchIn(combined)
+    }
+
     private val verificationKeywordRegex = Regex(
-        pattern = "(验证码|校验码|动态码|动态密码|登录码|短信码|安全码|提取码|\\bverification\\s+code\\b|\\bsecurity\\s+code\\b|\\bone[- ]time\\s+code\\b|\\botp\\b|\\bcode\\b)",
+        pattern = "(验证码|校验码|动态码|动态密码|登录码|短信码|安全码|\\bverification\\s+code\\b|\\bsecurity\\s+code\\b|\\bone[- ]time\\s+code\\b|\\botp\\b|\\bcode\\b)",
+        option = RegexOption.IGNORE_CASE,
+    )
+    private val nonOtpExclusionRegex = Regex(
+        pattern = "(取件码|取货码|取餐码|提货码|提取码|菜鸟驿站|丰巢|快递柜|自提柜|凭码取件|凭码取餐)",
         option = RegexOption.IGNORE_CASE,
     )
     private val digitCodeRegex = Regex(

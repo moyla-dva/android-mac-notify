@@ -93,6 +93,22 @@ class AndroidNotificationRelayGateTest {
     }
 
     @Test
+    fun pickupAndCloudExtractCodesDoNotRelay() {
+        val cases = listOf(
+            input("com.android.mms", "菜鸟驿站", "【菜鸟驿站】请凭取件码 482913 到快递柜取件。"),
+            input("com.android.mms", "丰巢", "【丰巢】验证码 663321，请前往快递柜取件。"),
+            input("com.android.mms", "点餐提醒", "您的取餐码是 2048，请凭码取餐。"),
+            input("com.google.android.apps.messaging", "网盘通知", "文件提取码AB12，请妥善保管。"),
+        )
+
+        for (caseInput in cases) {
+            val decision = AndroidNotificationRelayGate.decide(caseInput)
+            assertFalse("Expected pickup/extract code not to relay: ${caseInput.text}", decision.shouldRelay)
+            assertEquals(AndroidNotificationRelayDecisionReason.NonOtpPickupCode, decision.reason)
+        }
+    }
+
+    @Test
     fun emptyNotificationDoesNotRelay() {
         val decision = decide(
             packageName = "com.android.mms",

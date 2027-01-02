@@ -1,5 +1,6 @@
 package com.vainve.androidmacnotify.ui.transfer
 
+import com.vainve.androidmacnotify.data.LastSavedMacOutboundFile
 import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.SharedFileDeliveryRecord
 import com.vainve.androidmacnotify.ui.PairingUiState
@@ -12,6 +13,7 @@ data class FileTransferUiState(
     val isCheckingMacOutboundFiles: Boolean = false,
     val isReceivingMacOutboundFile: Boolean = false,
     val macOutboundStatus: String? = null,
+    val lastSavedMacOutboundFile: LastSavedMacOutboundFile? = null,
     val recentSharedFileDeliveries: List<SharedFileDeliveryRecord> = emptyList(),
 )
 

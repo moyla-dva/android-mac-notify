@@ -69,6 +69,21 @@ struct VerificationCodeExtractorTests {
     }
 
     @Test
+    func testParcelPickupAndCloudExtractCodesAreIgnored() {
+        let cases: [(String, String, String)] = [
+            ("菜鸟驿站", "【菜鸟驿站】请凭取件码 482913 到快递柜取件。", "短信"),
+            ("丰巢", "【丰巢】验证码 663321，请前往快递柜取件。", "短信"),
+            ("点餐提醒", "您的取餐码是 2048，请凭码取餐。", "短信"),
+            ("网盘通知", "文件提取码AB12，请妥善保管。", "信息"),
+        ]
+
+        for (title, text, appName) in cases {
+            let context = VerificationCodeExtractor.extract(from: title, text: text, appName: appName)
+            #expect(context == nil, "Expected nil for non-OTP message: \(text)")
+        }
+    }
+
+    @Test
     func testSmsVerificationKeywordWithoutCodeDoesNotExtractSenderNumber() {
         let context = VerificationCodeExtractor.extract(
             from: "1069",

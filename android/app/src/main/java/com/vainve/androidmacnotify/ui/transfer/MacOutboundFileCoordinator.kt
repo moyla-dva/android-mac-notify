@@ -1,6 +1,7 @@
 package com.vainve.androidmacnotify.ui.transfer
 
 import com.vainve.androidmacnotify.data.AppConfigStore
+import com.vainve.androidmacnotify.data.LastSavedMacOutboundFile
 import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.network.MacOutboundFile
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -26,8 +28,15 @@ internal class MacOutboundFileCoordinator(
     private val configStore: AppConfigStore,
     private val cacheDir: java.io.File,
     private val scope: CoroutineScope,
+    private val savedStatusAutoClearDelayMillis: Long? = DEFAULT_SAVED_STATUS_AUTO_CLEAR_MILLIS,
+    private val latestSavedFileMetadata: () -> SavedMacOutboundFile? = { null },
 ) {
+    private companion object {
+        const val DEFAULT_SAVED_STATUS_AUTO_CLEAR_MILLIS = 6_000L
+    }
+
     private val transferMutex = Mutex()
+    private var autoClearStatusJob: Job? = null
 
     fun refresh() {
         scope.launch {
@@ -40,6 +49,8 @@ internal class MacOutboundFileCoordinator(
     }
 
     fun dismissStatus() {
+        autoClearStatusJob?.cancel()
+        autoClearStatusJob = null
         scope.launch {
             configStore.updateMacOutboundFileTransferState(clearStatus = true)
         }
@@ -138,6 +149,8 @@ internal class MacOutboundFileCoordinator(
         files: List<MacOutboundFile>,
         automatic: Boolean,
     ) {
+        autoClearStatusJob?.cancel()
+        autoClearStatusJob = null
         configStore.updateMacOutboundFileTransferState(
             isReceiving = true,
             status = if (automatic) {
@@ -224,11 +237,44 @@ internal class MacOutboundFileCoordinator(
                 else -> null
             }
 
+            val savedSummary = if (completedCount > 0) {
+                val metadata = if (completedCount == 1) latestSavedFileMetadata() else null
+                LastSavedMacOutboundFile(
+                    fileName = metadata?.fileName ?: lastCompletedFileName ?: "$completedCount 项文件",
+                    contentUri = if (completedCount == 1) metadata?.contentUri?.toString() else null,
+                    mimeType = if (completedCount == 1) metadata?.mimeType else null,
+                    savedAt = System.currentTimeMillis(),
+                    savedCount = completedCount,
+                )
+            } else {
+                null
+            }
+
             withContext(NonCancellable) {
                 configStore.updateMacOutboundFileTransferState(
                     isReceiving = false,
                     status = finalStatus,
+                    lastSavedFile = savedSummary,
                 )
+            }
+
+            if (lastError == null && completedCount > 0 && finalStatus != null) {
+                scheduleSavedStatusAutoClear(expectedStatus = finalStatus)
+            }
+        }
+    }
+
+    private fun scheduleSavedStatusAutoClear(expectedStatus: String) {
+        val delayMillis = savedStatusAutoClearDelayMillis ?: return
+        autoClearStatusJob?.cancel()
+        autoClearStatusJob = scope.launch {
+            delay(delayMillis)
+            val latestConfig = configStore.configFlow.first()
+            if (!latestConfig.isReceivingMacOutboundFile &&
+                latestConfig.pendingMacOutboundFiles.isEmpty() &&
+                latestConfig.macOutboundStatus == expectedStatus
+            ) {
+                configStore.updateMacOutboundFileTransferState(clearStatus = true)
             }
         }
     }

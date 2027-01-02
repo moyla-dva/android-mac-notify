@@ -1,6 +1,7 @@
 package com.vainve.androidmacnotify
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -45,7 +46,16 @@ class OpenReceivedFileActivity : Activity() {
         val contentUri = uriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
 
         if (contentUri == null) {
-            Toast.makeText(this, "文件已保存到 下载/Android Mac Notify", Toast.LENGTH_LONG).show()
+            val openedDownloads = runCatching {
+                startActivity(
+                    Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }.isSuccess
+            if (!openedDownloads) {
+                Toast.makeText(this, "文件已保存到 下载/Android Mac Notify", Toast.LENGTH_LONG).show()
+            }
             finish()
             return
         }

@@ -131,6 +131,23 @@ class AppConfigCodecsTest {
         assertEquals(original, decoded)
     }
 
+    @Test
+    fun lastSavedMacOutboundFileRoundTrips() {
+        val original = LastSavedMacOutboundFile(
+            fileName = "report.pdf",
+            contentUri = "content://media/external/downloads/42",
+            mimeType = "application/pdf",
+            savedAt = 9_999L,
+            savedCount = 3,
+        )
+
+        val decoded = AppConfigCodecs.decodeLastSavedMacOutboundFile(
+            AppConfigCodecs.encodeLastSavedMacOutboundFile(original)
+        )
+
+        assertEquals(original, decoded)
+    }
+
     private fun record(
         recordId: String,
         status: SharedFileDeliveryRecordStatus,

@@ -1,5 +1,7 @@
 package com.vainve.androidmacnotify.ui.pairing
 
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -10,6 +12,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,11 +79,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vainve.androidmacnotify.OpenReceivedFileActivity
+import com.vainve.androidmacnotify.data.LastSavedMacOutboundFile
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.ui.PairingUiState
 import com.vainve.androidmacnotify.ui.discovery.DiscoveredMacDeviceUi
@@ -130,10 +139,18 @@ fun ConduitHomeScreen(
     var clipboardFeedback by remember { mutableStateOf<String?>(null) }
     var deliveryPulseKey by remember { mutableIntStateOf(0) }
     val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
 
     val transfer = uiState.fileTransfer.sharedFileTransfer
     val transferId = transfer?.transferId
+    val pendingMacFiles = uiState.fileTransfer.pendingMacOutboundFiles
+    val outboundStatus = uiState.fileTransfer.macOutboundStatus
+    val lastSavedMacFile = uiState.fileTransfer.lastSavedMacOutboundFile
+    val hasSavedMacFileNotice = pendingMacFiles.isEmpty() &&
+        !uiState.fileTransfer.isReceivingMacOutboundFile &&
+        outboundStatus != null &&
+        (outboundStatus.startsWith("已保存") || outboundStatus.startsWith("已自动保存"))
 
     LaunchedEffect(uiState.deviceToken, uiState.relayEnabled) {
         if (uiState.relayEnabled) {
@@ -147,6 +164,14 @@ fun ConduitHomeScreen(
             deliveryPulseKey += 1
             delay(1_800L)
             onDismissCompletedSharedFileTransfer(transferId)
+        }
+    }
+
+    LaunchedEffect(hasSavedMacFileNotice, outboundStatus) {
+        if (hasSavedMacFileNotice) {
+            deliveryPulseKey += 1
+            delay(5_000L)
+            onDismissMacOutboundStatus()
         }
     }
 
@@ -331,13 +356,6 @@ fun ConduitHomeScreen(
                     )
                 }
 
-                val pendingMacFiles = uiState.fileTransfer.pendingMacOutboundFiles
-                val outboundStatus = uiState.fileTransfer.macOutboundStatus
-                val hasSavedMacFileNotice = pendingMacFiles.isEmpty() &&
-                    !uiState.fileTransfer.isReceivingMacOutboundFile &&
-                    outboundStatus != null &&
-                    (outboundStatus.startsWith("已保存") || outboundStatus.startsWith("已自动保存"))
-
                 if (pendingMacFiles.isNotEmpty() || uiState.fileTransfer.isReceivingMacOutboundFile) {
                     IncomingMacFileCard(
                         fileCount = pendingMacFiles.size,
@@ -346,9 +364,43 @@ fun ConduitHomeScreen(
                         isReceiving = uiState.fileTransfer.isReceivingMacOutboundFile,
                         onReceiveAll = onReceiveAllMacOutboundFiles,
                     )
-                } else if (hasSavedMacFileNotice) {
+                }
+
+                AnimatedVisibility(
+                    visible = hasSavedMacFileNotice,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(180)),
+                    exit = fadeOut(tween(240)) + shrinkVertically(tween(240)),
+                ) {
                     SavedMacFileNoticeCard(
-                        title = outboundStatus,
+                        title = outboundStatus.orEmpty(),
+                        savedFile = lastSavedMacFile,
+                        onOpen = {
+                            val file = lastSavedMacFile
+                            val isMultiple = (file?.savedCount ?: 1) > 1
+                            val contentUri = if (isMultiple) {
+                                null
+                            } else {
+                                file?.contentUri?.let { raw ->
+                                    runCatching { Uri.parse(raw) }.getOrNull()
+                                }
+                            }
+                            val fileName = file?.fileName.orEmpty()
+                            val isApk = !isMultiple && (
+                                fileName.endsWith(".apk", ignoreCase = true) ||
+                                    outboundStatus.orEmpty().endsWith(".apk", ignoreCase = true)
+                                )
+                            runCatching {
+                                context.startActivity(
+                                    OpenReceivedFileActivity.createIntent(
+                                        context = context,
+                                        contentUri = contentUri,
+                                        mimeType = if (isMultiple) null else file?.mimeType,
+                                        isApk = isApk,
+                                    )
+                                )
+                            }
+                            onDismissMacOutboundStatus()
+                        },
                         onDismiss = onDismissMacOutboundStatus,
                     )
                 }
@@ -816,10 +868,25 @@ private fun IncomingMacFileCard(
 @Composable
 private fun SavedMacFileNoticeCard(
     title: String,
+    savedFile: LastSavedMacOutboundFile?,
+    onOpen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val isMultiple = (savedFile?.savedCount ?: 1) > 1
+    val isApk = !isMultiple && (
+        savedFile?.fileName?.endsWith(".apk", ignoreCase = true) == true ||
+            title.endsWith(".apk", ignoreCase = true)
+        )
+    val subtitle = when {
+        isMultiple -> "已存入 下载/Android Mac Notify · 点击查看下载目录"
+        isApk -> "已保存 · 点击立即安装"
+        else -> "已存入 下载/Android Mac Notify · 点击打开"
+    }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpen),
         shape = RoundedCornerShape(16.dp),
         color = ConduitSignal.copy(alpha = 0.08f),
         border = BorderStroke(1.dp, ConduitSignal.copy(alpha = 0.25f)),
@@ -844,7 +911,7 @@ private fun SavedMacFileNoticeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "已存入 下载/Android Mac Notify",
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = ConduitSignal.copy(alpha = 0.9f),
                     maxLines = 1,
@@ -852,14 +919,20 @@ private fun SavedMacFileNoticeCard(
                 )
             }
 
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "关闭提示",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Box(
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
                     .clickable(onClick = onDismiss),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "关闭提示",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

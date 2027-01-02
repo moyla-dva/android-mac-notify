@@ -117,6 +117,10 @@ extension AppState {
     }
 
     private func handleNotificationAccepted(_ summary: LocalNotificationSummary) {
+        if summary.verificationCode != nil && screenLockChecker.isScreenLocked() {
+            return
+        }
+
         apply(
             notificationEventProjection: AppNotificationEventProjector.accepted(
                 summary: summary,

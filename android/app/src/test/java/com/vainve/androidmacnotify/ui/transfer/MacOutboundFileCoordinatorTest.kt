@@ -2,6 +2,7 @@ package com.vainve.androidmacnotify.ui.transfer
 
 import com.vainve.androidmacnotify.data.AppConfig
 import com.vainve.androidmacnotify.data.AppConfigStore
+import com.vainve.androidmacnotify.data.LastSavedMacOutboundFile
 import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.network.MacOutboundFile
@@ -10,8 +11,10 @@ import com.vainve.androidmacnotify.network.MacOutboundFileDownloadResult
 import com.vainve.androidmacnotify.ui.PairingUiState
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,10 +87,65 @@ class MacOutboundFileCoordinatorTest {
         assertEquals(null, harness.state.fileTransfer.macOutboundStatus)
     }
 
+    @Test
+    fun savedConfirmationAutoClearsAfterConfiguredDelay() = runBlocking {
+        val client = FakeMacOutboundFileClient()
+        client.listResults += Result.success(listOf(outboundFile("out-auto-clear", "photo.jpg")))
+        val harness = Harness()
+        val coordinator = coordinator(
+            client = client,
+            harness = harness,
+            scope = this,
+            savedStatusAutoClearDelayMillis = 40L,
+        )
+
+        coordinator.syncOnce(
+            receiveAutomatically = true,
+            showChecking = false,
+            quietWhenUnavailable = true,
+        )
+
+        assertEquals("已保存 photo.jpg", harness.state.fileTransfer.macOutboundStatus)
+        delay(120L)
+        assertNull(harness.state.fileTransfer.macOutboundStatus)
+    }
+
+    @Test
+    fun multipleMixedFilesRecordDirectoryOpenSummaryWithCount() = runBlocking {
+        val client = FakeMacOutboundFileClient()
+        client.listResults += Result.success(
+            listOf(
+                outboundFile("out-a", "photo.jpg"),
+                outboundFile("out-b", "report.pdf"),
+                outboundFile("out-c", "notes.txt"),
+            )
+        )
+        val harness = Harness()
+        val coordinator = coordinator(
+            client = client,
+            harness = harness,
+            scope = this,
+            savedStatusAutoClearDelayMillis = null,
+        )
+
+        coordinator.syncOnce(
+            receiveAutomatically = true,
+            showChecking = false,
+            quietWhenUnavailable = true,
+        )
+
+        assertEquals("已自动保存 3 项", harness.state.fileTransfer.macOutboundStatus)
+        val savedSummary = harness.state.fileTransfer.lastSavedMacOutboundFile
+        assertEquals(3, savedSummary?.savedCount)
+        assertNull(savedSummary?.contentUri)
+        assertNull(savedSummary?.mimeType)
+    }
+
     private fun coordinator(
         client: FakeMacOutboundFileClient,
         harness: Harness,
         scope: CoroutineScope,
+        savedStatusAutoClearDelayMillis: Long? = null,
     ): MacOutboundFileCoordinator {
         return MacOutboundFileCoordinator(
             client = client,
@@ -98,6 +156,7 @@ class MacOutboundFileCoordinatorTest {
             configStore = harness.configStore,
             cacheDir = harness.tempDir,
             scope = scope,
+            savedStatusAutoClearDelayMillis = savedStatusAutoClearDelayMillis,
         )
     }
 
@@ -163,21 +222,24 @@ class MacOutboundFileCoordinatorTest {
                 isChecking: Boolean?,
                 isReceiving: Boolean?,
                 status: String?,
-                clearStatus: Boolean
+                clearStatus: Boolean,
+                lastSavedFile: LastSavedMacOutboundFile?,
             ) {
                 state = state.copy(
                     fileTransfer = state.fileTransfer.copy(
                         pendingMacOutboundFiles = pendingFiles ?: state.fileTransfer.pendingMacOutboundFiles,
                         isCheckingMacOutboundFiles = isChecking ?: state.fileTransfer.isCheckingMacOutboundFiles,
                         isReceivingMacOutboundFile = isReceiving ?: state.fileTransfer.isReceivingMacOutboundFile,
-                        macOutboundStatus = if (clearStatus) null else (status ?: state.fileTransfer.macOutboundStatus)
+                        macOutboundStatus = if (clearStatus) null else (status ?: state.fileTransfer.macOutboundStatus),
+                        lastSavedMacOutboundFile = if (clearStatus) null else (lastSavedFile ?: state.fileTransfer.lastSavedMacOutboundFile),
                     )
                 )
                 configFlowMutable.value = configFlowMutable.value.copy(
                     pendingMacOutboundFiles = pendingFiles ?: configFlowMutable.value.pendingMacOutboundFiles,
                     isCheckingMacOutboundFiles = isChecking ?: configFlowMutable.value.isCheckingMacOutboundFiles,
                     isReceivingMacOutboundFile = isReceiving ?: configFlowMutable.value.isReceivingMacOutboundFile,
-                    macOutboundStatus = if (clearStatus) null else (status ?: configFlowMutable.value.macOutboundStatus)
+                    macOutboundStatus = if (clearStatus) null else (status ?: configFlowMutable.value.macOutboundStatus),
+                    lastSavedMacOutboundFile = if (clearStatus) null else (lastSavedFile ?: configFlowMutable.value.lastSavedMacOutboundFile),
                 )
             }
         }

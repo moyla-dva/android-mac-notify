@@ -1,6 +1,7 @@
 package com.vainve.androidmacnotify.ui
 
 import com.vainve.androidmacnotify.data.AppConfig
+import com.vainve.androidmacnotify.data.LastSavedMacOutboundFile
 import com.vainve.androidmacnotify.data.MacOutboundFileUi
 import com.vainve.androidmacnotify.data.MacReachabilityStatus
 import com.vainve.androidmacnotify.data.NotificationRelaySkipDiagnostic
@@ -27,6 +28,7 @@ internal data class PairingConfigProjection(
     val isCheckingMacOutboundFiles: Boolean,
     val isReceivingMacOutboundFile: Boolean,
     val macOutboundStatus: String?,
+    val lastSavedMacOutboundFile: LastSavedMacOutboundFile?,
 )
 
 internal fun AppConfig.toPairingConfigProjection(): PairingConfigProjection {
@@ -55,6 +57,7 @@ internal fun AppConfig.toPairingConfigProjection(): PairingConfigProjection {
         isCheckingMacOutboundFiles = isCheckingMacOutboundFiles,
         isReceivingMacOutboundFile = isReceivingMacOutboundFile,
         macOutboundStatus = macOutboundStatus,
+        lastSavedMacOutboundFile = lastSavedMacOutboundFile,
     )
 }
 
@@ -92,6 +95,7 @@ internal fun PairingUiState.applyConfigProjection(
             isCheckingMacOutboundFiles = projection.isCheckingMacOutboundFiles,
             isReceivingMacOutboundFile = projection.isReceivingMacOutboundFile,
             macOutboundStatus = projection.macOutboundStatus,
+            lastSavedMacOutboundFile = projection.lastSavedMacOutboundFile,
         )
     }
 }

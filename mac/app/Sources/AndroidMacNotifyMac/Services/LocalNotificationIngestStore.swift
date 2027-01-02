@@ -6,6 +6,7 @@ struct LocalNotificationIngestResult: Sendable {
 }
 
 struct LocalNotificationIngestStore: Sendable {
+    static let maxVerificationCodeAgeMillis: Int64 = 2 * 60 * 1_000
     private static let acceptedEventIDRetentionMillis: Int64 = 24 * 60 * 60 * 1_000
     private static let maxAcceptedEventIDCount = 1_000
 
@@ -69,6 +70,20 @@ struct LocalNotificationIngestStore: Sendable {
         acceptedEventTimestampsById[payload.eventId] = receivedAt
 
         let summary = makeSummary(payload: payload, receivedAt: receivedAt)
+        if summary.verificationCode != nil,
+           payload.postedAt > 0,
+           receivedAt - payload.postedAt > Self.maxVerificationCodeAgeMillis {
+            pruneAcceptedEventIDs(now: receivedAt)
+            return LocalNotificationIngestResult(
+                response: NotificationAcceptedResponse(
+                    accepted: true,
+                    eventId: payload.eventId,
+                    deduplicated: false,
+                    receivedAt: receivedAt
+                ),
+                acceptedSummary: nil
+            )
+        }
         if NotificationHistoryPolicy.shouldPersist(summary, now: receivedAt) {
             recentNotifications.removeAll { $0.eventId == summary.eventId }
             recentNotifications.insert(summary, at: 0)

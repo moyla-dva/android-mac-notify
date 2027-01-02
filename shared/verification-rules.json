@@ -10,12 +10,24 @@
     "登录码",
     "短信码",
     "安全码",
-    "提取码",
     "verification code",
     "security code",
     "one-time code",
     "otp",
     "code"
+  ],
+  "excludeKeywords": [
+    "取件码",
+    "取货码",
+    "取餐码",
+    "提货码",
+    "提取码",
+    "菜鸟驿站",
+    "丰巢",
+    "快递柜",
+    "自提柜",
+    "凭码取件",
+    "凭码取餐"
   ],
   "patterns": {
     "digitCode": "(?<!\\d)\\d{4,8}(?!\\d)",

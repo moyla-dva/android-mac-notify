@@ -35,11 +35,51 @@
       "id": "cn-sms-alphanumeric-code",
       "packageName": "com.google.android.apps.messaging",
       "appName": "信息",
-      "title": "网盘通知",
-      "text": "文件提取码AB12，请妥善保管。",
+      "title": "安全中心",
+      "text": "您的登录动态码AB12，请勿泄露给他人。",
       "isOngoing": false,
       "shouldRelay": true,
       "expectedCode": "AB12"
+    },
+    {
+      "id": "cn-sms-cloud-extract-code-does-not-relay",
+      "packageName": "com.google.android.apps.messaging",
+      "appName": "信息",
+      "title": "网盘通知",
+      "text": "文件提取码AB12，请妥善保管。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "cn-sms-parcel-pickup-code-does-not-relay",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "菜鸟驿站",
+      "text": "【菜鸟驿站】请凭取件码 482913 到快递柜取件。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "cn-sms-hivebox-pickup-with-otp-word-does-not-relay",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "丰巢",
+      "text": "【丰巢】验证码 663321，请前往快递柜取件。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
+    },
+    {
+      "id": "cn-sms-meal-pickup-code-does-not-relay",
+      "packageName": "com.android.mms",
+      "appName": "短信",
+      "title": "点餐提醒",
+      "text": "您的取餐码是 2048，请凭码取餐。",
+      "isOngoing": false,
+      "shouldRelay": false,
+      "expectedCode": null
     },
     {
       "id": "en-otp-standard",

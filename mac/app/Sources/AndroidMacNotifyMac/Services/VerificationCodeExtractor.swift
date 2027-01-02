@@ -1,11 +1,12 @@
 import Foundation
 
 enum VerificationCodeExtractor {
-    private static let keywordPattern = #"(验证码|校验码|动态码|动态密码|短信码|安全码|提取码|登录码|\bverification\s+code\b|\bsecurity\s+code\b|\bone[- ]time\s+code\b|\botp\b|\bcode\b)"#
+    private static let keywordPattern = #"(验证码|校验码|动态码|动态密码|短信码|安全码|登录码|\bverification\s+code\b|\bsecurity\s+code\b|\bone[- ]time\s+code\b|\botp\b|\bcode\b)"#
+    private static let nonOtpExclusionPattern = #"(取件码|取货码|取餐码|提货码|提取码|菜鸟驿站|丰巢|快递柜|自提柜|凭码取件|凭码取餐)"#
     private static let digitPattern = #"(?<![A-Za-z0-9])\d{4,8}(?![A-Za-z0-9])"#
     private static let alphaNumericPattern = #"(?<![A-Za-z0-9])[A-Z0-9]{4,8}(?![A-Za-z0-9])"#
     private static let bracketedSenderPattern = #"[【\[]\s*([^\]】]{1,20})\s*[\]】]"#
-    private static let serviceBeforeKeywordPattern = #"([A-Za-z0-9\p{Han}][A-Za-z0-9\p{Han}\s\-\._]{1,18}?)(?:的)?(?:验证码|校验码|动态码|动态密码|短信码|安全码|提取码|登录码)"#
+    private static let serviceBeforeKeywordPattern = #"([A-Za-z0-9\p{Han}][A-Za-z0-9\p{Han}\s\-\._]{1,18}?)(?:的)?(?:验证码|校验码|动态码|动态密码|短信码|安全码|登录码)"#
     private static let loginToPattern = #"(?:登录|sign in to|for)\s+([A-Za-z0-9\p{Han}\-\._]{2,20})"#
 
     static func extract(from title: String, text: String, appName: String) -> VerificationCodeContext? {
@@ -16,6 +17,11 @@ enum VerificationCodeExtractor {
         let combined = [codeSearchTitle, codeSearchText].filter { !$0.isEmpty }.joined(separator: " ")
 
         guard !combined.isEmpty else {
+            return nil
+        }
+
+        let rawCombined = [normalizedTitle, normalizedText].filter { !$0.isEmpty }.joined(separator: " ")
+        if rawCombined.matches(nonOtpExclusionPattern, options: [.caseInsensitive]) {
             return nil
         }
 

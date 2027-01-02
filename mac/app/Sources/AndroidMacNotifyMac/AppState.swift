@@ -51,17 +51,20 @@ final class AppState: ObservableObject {
     private let sharedFileCommandController: AppSharedFileCommandController
     private let outboundFileCommandController: AppOutboundFileCommandController
     private let launchAtLoginController: any LaunchAtLoginControlling
+    let screenLockChecker: any ScreenLockChecking
     let verificationClipboardCoordinator: VerificationClipboardCoordinator
     var registeredDevices: [LocalRegisteredDevice] = []
     var transientActionSummaries: [String: LocalNotificationSummary] = [:]
     init(
         localServer: LocalServer = LocalServer(),
         verificationClipboardCoordinator: VerificationClipboardCoordinator = VerificationClipboardCoordinator(),
-        launchAtLoginController: any LaunchAtLoginControlling = SystemLaunchAtLoginController()
+        launchAtLoginController: any LaunchAtLoginControlling = SystemLaunchAtLoginController(),
+        screenLockChecker: any ScreenLockChecking = SystemScreenLockChecker()
     ) {
         self.localServer = localServer
         self.verificationClipboardCoordinator = verificationClipboardCoordinator
         self.launchAtLoginController = launchAtLoginController
+        self.screenLockChecker = screenLockChecker
         localServerLifecycleController = AppLocalServerLifecycleController(localServer: localServer)
         let sharedFileCommandController = AppSharedFileCommandController()
         self.sharedFileCommandController = sharedFileCommandController

@@ -132,17 +132,20 @@ class NotificationRelayService : NotificationListenerService() {
             flushPendingNotificationsIfDue = ::flushPendingNotificationsIfDue,
             onTemporaryFailure = endpointResolver::onHeartbeatTemporarilyFailed,
         )
+        val latestSavedMacFileRef = java.util.concurrent.atomic.AtomicReference<com.vainve.androidmacnotify.ui.transfer.SavedMacOutboundFile?>(null)
         macOutboundFileCoordinator = MacOutboundFileCoordinator(
             client = RelayMacOutboundFileClient(relayApi),
             saveDownloadedFile = MacOutboundFileReceiver(
                 context = applicationContext,
                 onFileSaved = { saved ->
+                    latestSavedMacFileRef.set(saved)
                     MacReceivedItemNotifier.notifyFileReceived(applicationContext, saved)
                 },
             )::save,
             configStore = appConfigStore,
             cacheDir = applicationContext.cacheDir,
             scope = serviceScope,
+            latestSavedFileMetadata = latestSavedMacFileRef::get,
         )
         outboundSyncCoordinator = RelayWebSocketService(
             context = applicationContext,
@@ -154,6 +157,9 @@ class NotificationRelayService : NotificationListenerService() {
         RelayForegroundStatus.start(this)
         serviceScope.launch {
             appConfigStore.initializeIfNeeded()
+            appConfigStore.pruneExpiredPendingNotifications(
+                cutoffPostedAt = System.currentTimeMillis() - NotificationRelayDeliveryPolicy.MAX_RELAY_AGE_MILLIS,
+            )
             recordNotificationServiceActive(force = true)
             appConfigStore.configFlow.collect { config ->
                 cachedConfig = config
@@ -273,10 +279,17 @@ class NotificationRelayService : NotificationListenerService() {
 
         serviceScope.launch {
             val config = currentConfig()
-            if (!config.relayEnabled) return@launch
-            if (config.macReachabilityStatus == MacReachabilityStatus.AuthFailed) return@launch
+            val now = System.currentTimeMillis()
+            val deliveryDecision = NotificationRelayDeliveryPolicy.evaluateLiveDelivery(
+                config = config,
+                hasLocalNetworkRoute = networkCallback.hasLiveLocalNetworkRoute(),
+                postedAt = source.postTime,
+                now = now,
+            )
+            if (deliveryDecision != NotificationLiveDeliveryDecision.DeliverNow) {
+                return@launch
+            }
             val deviceToken = config.deviceToken ?: return@launch
-            if (config.host.isBlank()) return@launch
 
             if (!flushPendingNotificationsIfDue(config, deviceToken, force = false)) {
                 schedulePendingRetry()
@@ -361,7 +374,12 @@ class NotificationRelayService : NotificationListenerService() {
                 return
             }
 
-            if (error.isRetryableRelayFailure()) {
+            if (error.isRetryableRelayFailure() &&
+                NotificationRelayDeliveryPolicy.shouldEnqueueAfterRetryableFailure(
+                    postedAt = payload.postedAt,
+                    now = System.currentTimeMillis(),
+                )
+            ) {
                 runCatching {
                     appConfigStore.enqueuePendingNotification(payload.toPendingNotificationEvent())
                 }
@@ -375,12 +393,20 @@ class NotificationRelayService : NotificationListenerService() {
         config: AppConfig,
         deviceToken: String,
     ): Boolean = pendingFlushMutex.withLock {
+        val now = System.currentTimeMillis()
+        appConfigStore.pruneExpiredPendingNotifications(
+            cutoffPostedAt = now - NotificationRelayDeliveryPolicy.MAX_RELAY_AGE_MILLIS,
+        )
         val pendingEvents = appConfigStore.pendingNotificationEvents()
         if (pendingEvents.isEmpty()) return@withLock true
         if (!config.relayEnabled) return@withLock true
         if (config.host.isBlank()) return@withLock false
 
         for (event in pendingEvents) {
+            if (!NotificationRelayDeliveryPolicy.isFresh(postedAt = event.postedAt, now = System.currentTimeMillis())) {
+                appConfigStore.removePendingNotification(event.eventId)
+                continue
+            }
             val result = relayApi.sendNotificationEvent(
                 host = config.host,
                 port = config.port,

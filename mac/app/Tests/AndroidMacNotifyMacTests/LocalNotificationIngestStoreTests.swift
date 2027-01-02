@@ -107,6 +107,50 @@ struct LocalNotificationIngestStoreTests {
     }
 
     @Test
+    func testStaleVerificationCodeOlderThanTwoMinutesIsSilentlyDropped() {
+        var store = LocalNotificationIngestStore()
+        let postedAt: Int64 = 1_000_000
+        let staleReceivedAt = postedAt + LocalNotificationIngestStore.maxVerificationCodeAgeMillis + 1
+        let payload = notificationPayload(
+            eventId: "event-stale-code",
+            appPackage: "com.android.mms",
+            appName: "短信",
+            title: "登录验证码",
+            text: "您的验证码是 654321，5 分钟内有效",
+            postedAt: postedAt
+        )
+
+        let result = store.ingest(payload: payload, receivedAt: staleReceivedAt)
+        let duplicate = store.ingest(payload: payload, receivedAt: staleReceivedAt + 1_000)
+
+        #expect(result.response.accepted)
+        #expect(!result.response.deduplicated)
+        #expect(result.acceptedSummary == nil)
+        #expect(duplicate.response.deduplicated)
+        #expect(duplicate.acceptedSummary == nil)
+        #expect(store.storedSummaries.isEmpty)
+    }
+
+    @Test
+    func testVerificationCodeAtTwoMinuteBoundaryIsStillAccepted() {
+        var store = LocalNotificationIngestStore()
+        let postedAt: Int64 = 1_000_000
+        let boundaryReceivedAt = postedAt + LocalNotificationIngestStore.maxVerificationCodeAgeMillis
+        let payload = notificationPayload(
+            eventId: "event-boundary-code",
+            appPackage: "com.android.mms",
+            appName: "短信",
+            title: "登录验证码",
+            text: "您的验证码是 654321，5 分钟内有效",
+            postedAt: postedAt
+        )
+
+        let result = store.ingest(payload: payload, receivedAt: boundaryReceivedAt)
+
+        #expect(result.acceptedSummary?.verificationCode == "654321")
+    }
+
+    @Test
     func testReplacePersistedSummariesRebuildsDedupIndex() {
         var store = LocalNotificationIngestStore()
         let payload = notificationPayload(
@@ -133,7 +177,8 @@ struct LocalNotificationIngestStoreTests {
         appName: String,
         title: String,
         text: String,
-        decisionText: String? = nil
+        decisionText: String? = nil,
+        postedAt: Int64 = 100
     ) -> NotificationEventPayload {
         NotificationEventPayload(
             eventId: eventId,
@@ -143,7 +188,7 @@ struct LocalNotificationIngestStoreTests {
             title: title,
             text: text,
             decisionText: decisionText,
-            postedAt: 100,
+            postedAt: postedAt,
             notificationKey: "key-\(eventId)"
         )
     }
